@@ -13,7 +13,15 @@ export interface LevelDef {
   hidden?: string[];
   /** Liczba ruchów w najlepszym rozwiązaniu znalezionym przez solver. */
   par: number;
+  /** Układy tego samego poziomu dla słabszych i lepszych graczy. */
+  easier?: Layout;
+  harder?: Layout;
 }
+
+export type Layout = Pick<LevelDef, 'id' | 'capacity' | 'vials' | 'hidden' | 'par'>;
+
+/** Który układ dostaje gracz: lżejszy, zwykły czy trudniejszy. */
+export type Track = -1 | 0 | 1;
 
 export interface Cell {
   color: number;

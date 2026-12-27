@@ -10,7 +10,7 @@ export function undoLimit(capacity: number): number {
 }
 
 /** O ile więcej ruchów niż solver może zrobić gracz, żeby zaliczyć poziom. Im trudniej, tym mniejszy zapas. */
-const MARGIN: Record<Difficulty, number> = { easy: 0.6, medium: 0.45, hard: 0.35, expert: 0.3 };
+const MARGIN: Record<Difficulty, number> = { easy: 0.5, medium: 0.35, hard: 0.3, expert: 0.3 };
 /** Zakrytych warstw nie da się przewidzieć, więc dają dodatkowy zapas. */
 const HIDDEN_MARGIN = 0.2;
 const MIN_EXTRA_MOVES = 3;

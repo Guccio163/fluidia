@@ -4,7 +4,7 @@ import { addEmptyVial, applyMove, createBoard, getMove, hasUsefulMove, isComplet
 import type { Board, LevelDef, Move, Vial } from '../game/types';
 import { MOVE_MS, pourMs, RETURN_MS } from '../components/Vial';
 import { playSound, vibrate } from '../lib/feedback';
-import { completeLevel } from './store';
+import { completeLevel, failLevel } from './store';
 
 export interface ActivePour extends Move {
   id: number;
@@ -36,7 +36,8 @@ function useStable<A extends unknown[]>(fn: (...args: A) => void): (...args: A) 
   return useCallback((...args: A) => latest.current(...args), []);
 }
 
-export function useGame(level: LevelDef) {
+/** onRetry pozwala podmienić układ po przegranej, zanim gracz zacznie od nowa. */
+export function useGame(level: LevelDef, onRetry: () => void) {
   const [game, setGame] = useState(() => fresh(level));
   const [selected, setSelected] = useState<number | null>(null);
   const [pours, setPours] = useState<ActivePour[]>([]);
@@ -98,13 +99,14 @@ export function useGame(level: LevelDef) {
       return;
     }
     const after = applyMove(board, move);
+    counted.current = false;
     const id = nextId.current++;
     const completes = isComplete(after.vials[move.to], after.capacity);
     const wins = isWon(after);
     setGame((g) => ({ ...g, board: after, history: [...g.history, board] }));
     setSelected(null);
     setPours((p) => [...p, { ...move, id, landed: false, before: board.vials[move.from] }]);
-    if (wins) completeLevel(level.order);
+    if (wins) completeLevel(level, moves + 1);
     later(MOVE_MS - 40, () => {
       playSound('pour');
       vibrate('pour');
@@ -137,8 +139,20 @@ export function useGame(level: LevelDef) {
     // Dodatkowa fiolka zostaje także po cofnięciu ruchów.
     setGame((g) => ({ ...g, board: addEmptyVial(g.board), history: g.history.map(addEmptyVial), extras: g.extras - 1 }));
   });
+  // Wyjście z ekranu po przegranej też kończy próbę, ale tej samej próby nie liczymy dwa razy.
+  const counted = useRef(false);
+  const leave = useStable(() => {
+    if (!won && (outOfMoves || stuck) && !counted.current) failLevel(level.order);
+  });
+  useEffect(() => leave, [leave]);
   const restart = useStable(() => {
     if (pours.length) return;
+    // Kto zaczyna od nowa po zużyciu połowy ruchów, też uznał tę próbę za nieudaną.
+    if (!won && (outOfMoves || stuck || moves * 2 >= moveLimit(level))) {
+      counted.current = true;
+      failLevel(level.order);
+      onRetry();
+    }
     setSelected(null);
     setFinished(false);
     setGame(fresh(level));

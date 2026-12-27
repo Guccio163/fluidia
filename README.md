@@ -23,6 +23,9 @@ npm run levels -- replace --order 37 --colors 6 --difficulty medium
 npm run levels -- remove --order 37
 ```
 
+Każdy poziom ma układ zwykły oraz `easier` i `harder`. Gra sama wybiera jeden z nich po cichu, na podstawie ostatnich
+wygranych i przegranych (`src/game/adapt.ts`). Poziomy dodane komendą mają tylko układ zwykły.
+
 Komenda zapisze tylko poziom, który solver umie przejść. Litery w `--vials` to kolory od dna do góry.
 Gra na telefonie raz dziennie pobiera nowe poziomy ze strony (`public/levels`), więc wystarczy opublikować stronę.
 
@@ -42,6 +45,7 @@ Gra czyta bazę raz przy starcie, a wyniki wysyła zbiorczo: co 3 minuty albo pr
 
 - `src/game/config.ts`: limity pomocy i zapas ruchów
 - `src/game/curve.ts`: krzywa trudności (kolory, wysokość fiolek, ukryte warstwy)
+- `src/game/player.ts`: symulowany gracz, czyli miara trudności; cele są w `TARGETS` w `generator.ts`
 - `src/game/engine.ts`: zasady gry
 - `src/game/solver.ts`, `src/game/generator.ts`: solver i generator poziomów
 - `src/components/Vial.tsx`: rysowanie fiolki i animacja przelewania

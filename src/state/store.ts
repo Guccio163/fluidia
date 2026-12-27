@@ -1,7 +1,10 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
 import { GUEST_ENABLED } from '../config';
+import { afterFail, afterWin, newSkill, startLevel, trackFor, withLayout, type Skill } from '../game/adapt';
+import { moveLimit } from '../game/config';
 import { emptyProgress, mergeProgress, type Progress } from '../game/progress';
+import type { LevelDef } from '../game/types';
 
 export interface Settings {
   sound: boolean;
@@ -19,6 +22,8 @@ export interface State {
   active: string | null;
   /** Postęp osobno dla każdego konta na tym urządzeniu. */
   profiles: Record<string, Progress>;
+  /** Dopasowanie trudności do gracza, też osobno dla każdego konta. Nie trafia do bazy. */
+  skills: Record<string, Skill>;
   settings: Settings;
 }
 
@@ -29,6 +34,7 @@ let state: State = {
   ready: false,
   active: null,
   profiles: {},
+  skills: {},
   settings: { sound: true, vibration: true, symbols: false, language: 'auto' },
 };
 
@@ -80,17 +86,35 @@ export function setProgress(id: string, progress: Progress) {
 export function enterAccount(uid: string) {
   const { [GUEST]: guest, ...profiles } = state.profiles;
   profiles[uid] = mergeProgress(profiles[uid] ?? emptyProgress, guest ?? emptyProgress);
-  set({ active: uid, profiles });
+  const { [GUEST]: guestSkill, ...skills } = state.skills;
+  if (guestSkill) skills[uid] ??= guestSkill;
+  set({ active: uid, profiles, skills });
 }
 
 export function forgetProfile(id: string) {
   const { [id]: _, ...profiles } = state.profiles;
-  set({ active: state.active === id ? null : state.active, profiles });
+  const { [id]: __, ...skills } = state.skills;
+  set({ active: state.active === id ? null : state.active, profiles, skills });
   AsyncStorage.removeItem(OLD_KEY).catch(() => {});
 }
 
-export function completeLevel(order: number) {
-  if (state.active) setProgress(state.active, mergeProgress(progressOf(state.active), { unlocked: order + 1 }));
+const skill = () => (state.active && state.skills[state.active]) || newSkill;
+function setSkill(next: Skill) {
+  if (state.active) set({ skills: { ...state.skills, [state.active]: next } });
+}
+
+/** Rozpoczyna poziom w układzie dobranym do gracza. */
+export function openLevel(level: LevelDef): LevelDef {
+  const now = startLevel(skill(), level.order);
+  if (now !== skill()) setSkill(now);
+  return withLayout(level, trackFor(now, level.order));
+}
+
+export const failLevel = (order: number) => setSkill(afterFail(skill(), order));
+
+export function completeLevel(level: LevelDef, moves: number) {
+  setSkill(afterWin(skill(), moves, level.par, moveLimit(level)));
+  if (state.active) setProgress(state.active, mergeProgress(progressOf(state.active), { unlocked: level.order + 1 }));
 }
 
 export const subscribe = (l: () => void) => {

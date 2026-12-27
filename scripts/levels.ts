@@ -10,6 +10,7 @@
 import { parseArgs } from 'node:util';
 import { finalizeLevel, generateLevel, type HiddenMode } from '../src/game/generator';
 import { solve } from '../src/game/solver';
+import { layoutsOf } from '../src/game/adapt';
 import type { Difficulty, LevelDef } from '../src/game/types';
 import { readLevels, writeLevels } from './levelFile';
 
@@ -57,7 +58,7 @@ try {
     const order = number('order', o.order, 1, levels.length);
     writeLevels(levels.filter((l) => l.order !== order));
   } else if (command === 'check') {
-    const bad = levels.filter((l) => !solve(l.vials, l.capacity, 600));
+    const bad = levels.filter((l) => layoutsOf(l).some((v) => !solve(v.vials, v.capacity, 600)));
     if (bad.length) throw new Error(`Nierozwiązywalne poziomy: ${bad.map((l) => l.order).join(', ')}`);
     writeLevels(levels);
   } else throw new Error('Komendy: add, replace, remove, check');

@@ -1,6 +1,7 @@
 import { applyMove, createBoard, getMove } from './engine';
-import { lowerBound, pourText, solve, stuckRate, type Solution } from './solver';
-import type { Difficulty, LevelDef } from './types';
+import { winRate } from './player';
+import { pourText, solve, type Solution } from './solver';
+import type { Difficulty, Layout, LevelDef, Track } from './types';
 
 export type HiddenMode = 'none' | 'half' | 'all';
 
@@ -57,28 +58,70 @@ export function hiddenMask(vials: string[], mode: HiddenMode): string[] | undefi
   });
 }
 
-const QUANTILE: Record<Difficulty, number> = { easy: 0.1, medium: 0.45, hard: 0.75, expert: 0.95 };
+/** Jaką część prób ma wygrywać gracz bez planu, od lżejszego do trudniejszego układu. */
+export const TARGETS: Record<Difficulty, Record<Track, number>> = {
+  easy: { [-1]: 0.85, 0: 0.6, 1: 0.4 },
+  medium: { [-1]: 0.6, 0: 0.3, 1: 0.15 },
+  hard: { [-1]: 0.3, 0: 0.1, 1: 0.04 },
+  expert: { [-1]: 0.12, 0: 0.02, 1: 0.005 },
+};
 
-/** Losuje kandydatów, odrzuca nierozwiązywalne i wybiera układ o pasującej trudności. */
-export function generateLevel(spec: LevelSpec, candidates = 16): LevelDef {
-  const rand = rng(`${spec.seed}:${spec.order}`);
-  const pool: { vials: string[]; score: number }[] = [];
-  for (let tries = 0; pool.length < candidates && tries < candidates * 12; tries++) {
+interface Candidate {
+  level: LevelDef;
+  spec: LevelSpec;
+  rate: number;
+}
+
+const distance = (rate: number, target: number) => Math.abs(Math.log((rate + 0.01) / (target + 0.01)));
+
+/** Losuje rozwiązywalne układy i mierzy ich trudność. Na zmianę korzysta z podanych opisów. */
+function candidates(specs: LevelSpec[], count: number, rand: () => number): Candidate[] {
+  const pool: Candidate[] = [];
+  for (let tries = 0; pool.length < count && tries < count * 12; tries++) {
+    const spec = specs[tries % specs.length];
     const vials = deal(spec, rand);
     if (vials.some((v) => new Set(v).size === 1)) continue;
-    const all = [...vials, ...Array<string>(spec.empty).fill('')];
-    const solution = solve(all, spec.capacity, 60);
-    if (!solution) continue;
-    const detour = solution.moves.length - lowerBound(all);
-    pool.push({
-      vials: all,
-      score: stuckRate(all, spec.capacity, rand) * 10 + detour * 0.5 + solution.moves.length * 0.1,
-    });
+    const level = describe(spec, [...vials, ...Array<string>(spec.empty).fill('')], 60);
+    if (level) pool.push({ level, spec, rate: winRate(level, rand, 80) });
   }
-  if (!pool.length) throw new Error(`Poziom ${spec.order}: brak rozwiązywalnego układu`);
-  pool.sort((a, b) => a.score - b.score);
-  const { vials } = pool[Math.round(QUANTILE[spec.difficulty] * (pool.length - 1))];
-  return finalizeLevel(spec, vials);
+  if (!pool.length) throw new Error(`Poziom ${specs[0].order}: brak rozwiązywalnego układu`);
+  return pool;
+}
+
+/** Kilku najbliższym kandydatom liczy dokładny par i trudność, a potem wybiera najlepszego z pasujących. */
+function closest(pool: Candidate[], target: number, rand: () => number, fits = (_: Candidate) => true): Candidate | undefined {
+  const best = [...pool].sort((a, b) => distance(a.rate, target) - distance(b.rate, target)).slice(0, 5);
+  const exact = best.map(({ spec, level }) => {
+    const final = finalizeLevel(spec, level.vials);
+    return { spec, level: final, rate: winRate(final, rand, 800) };
+  });
+  return exact.filter(fits).sort((a, b) => distance(a.rate, target) - distance(b.rate, target))[0];
+}
+
+/** Tworzy jeden układ o trudności pasującej do opisu. */
+export function generateLevel(spec: LevelSpec, count = 16): LevelDef {
+  const rand = rng(`${spec.seed}:${spec.order}`);
+  return closest(candidates([spec], count, rand), TARGETS[spec.difficulty][0], rand)!.level;
+}
+
+/** Tworzy poziom w trzech układach: zwykłym, lżejszym i trudniejszym. */
+export function generateTracks(specs: LevelSpec[], count: number): LevelDef {
+  const { seed, order, difficulty } = specs[0];
+  const rand = rng(`${seed}:${order}`);
+  const pool = candidates(specs, count, rand);
+  const targets = TARGETS[difficulty];
+  const normal = closest(pool, targets[0], rand)!;
+  if (specs.length === 1) return normal.level;
+  const others = pool.filter((c) => c.level.id !== normal.level.id);
+  const pick = (track: Track, fits: (c: Candidate) => boolean): Layout | undefined => {
+    const found = closest(others, targets[track], rand, fits);
+    if (!found) return undefined;
+    const { id, capacity, vials, hidden, par } = found.level;
+    return { id, capacity, vials, ...(hidden ? { hidden } : {}), par };
+  };
+  const easier = pick(-1, (c) => c.rate > normal.rate);
+  const harder = pick(1, (c) => c.rate < normal.rate);
+  return { ...normal.level, ...(easier ? { easier } : {}), ...(harder ? { harder } : {}) };
 }
 
 /**
@@ -114,8 +157,18 @@ export function finalizeLevel(
   for (const [color, n] of counts)
     if (n !== spec.capacity) throw new Error(`Kolor ${color} ma ${n} warstw, a powinien mieć ${spec.capacity}`);
   if (vials.some((v) => v.length > spec.capacity)) throw new Error('Fiolka jest przepełniona');
-  const solution = solve(vials, spec.capacity, 600);
-  if (!solution) throw new Error('Solver nie znalazł rozwiązania tego układu');
+  const level = describe(spec, vials, 600);
+  if (!level) throw new Error('Solver nie znalazł rozwiązania tego układu');
+  return level;
+}
+
+function describe(
+  spec: Pick<LevelSpec, 'order' | 'difficulty' | 'capacity' | 'hidden'>,
+  vials: string[],
+  beam: number,
+): LevelDef | null {
+  const solution = solve(vials, spec.capacity, beam);
+  if (!solution) return null;
   const hidden = hiddenMask(vials, spec.hidden);
   return {
     id: levelId(spec.order, spec.capacity, vials, hidden),

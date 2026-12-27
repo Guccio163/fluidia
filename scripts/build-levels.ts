@@ -3,8 +3,8 @@ import { availableParallelism } from 'node:os';
 import { existsSync } from 'node:fs';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { LEVEL_COUNT, specFor } from '../src/game/curve';
-import { generateLevel } from '../src/game/generator';
+import { LEVEL_COUNT, specsFor } from '../src/game/curve';
+import { generateTracks } from '../src/game/generator';
 import type { LevelDef } from '../src/game/types';
 import { writeLevels } from './levelFile';
 
@@ -13,7 +13,7 @@ const [shard, shards] = process.argv.slice(2).map(Number);
 
 if (shards) {
   const out: LevelDef[] = [];
-  for (let order = shard + 1; order <= LEVEL_COUNT; order += shards) out.push(generateLevel(specFor(order)));
+  for (let order = shard + 1; order <= LEVEL_COUNT; order += shards) out.push(generateTracks(specsFor(order), 180));
   process.stdout.write(JSON.stringify(out));
 } else if (existsSync('levels/levels.json') && !process.argv.includes('--force')) {
   console.error('To zastąpi wszystkie poziomy, także dodane ręcznie. Jeśli na pewno chcesz: npm run levels:build -- --force');

@@ -104,24 +104,3 @@ export function solve(start: string[], capacity: number, beam = 400): Solution |
   }
   return null;
 }
-
-/** Jak często ktoś, kto przelewa bez planu, utknie (0..1). Miara trudności. */
-export function stuckRate(start: string[], capacity: number, rand: () => number, tries = 60): number {
-  let stuck = 0;
-  for (let t = 0; t < tries; t++) {
-    let vials = start;
-    let win = false;
-    for (let step = 0; step < 400; step++) {
-      if (solved(vials, capacity)) {
-        win = true;
-        break;
-      }
-      const moves = usefulMoves(vials, capacity);
-      if (!moves.length) break;
-      const [f, to] = moves[Math.floor(rand() * moves.length)];
-      vials = pourText(vials, f, to, capacity)!;
-    }
-    if (!win) stuck++;
-  }
-  return stuck / tries;
-}

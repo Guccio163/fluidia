@@ -72,7 +72,7 @@ describe('koniec poziomu', () => {
   });
   it('limit ruchów zależy od trudności i zakrytych warstw', () => {
     const limit = (difficulty: Difficulty, hidden?: string[]) => moveLimit({ par: 20, difficulty, hidden });
-    expect([limit('easy'), limit('medium'), limit('hard'), limit('expert')]).toEqual([32, 29, 27, 26]);
+    expect([limit('easy'), limit('medium'), limit('hard'), limit('expert')]).toEqual([30, 27, 26, 26]);
     expect(limit('expert', ['110', ''])).toBe(30);
     expect(limit('expert', ['000', ''])).toBe(26);
     expect(moveLimit({ par: 3, difficulty: 'easy' })).toBe(6);

@@ -9,7 +9,7 @@ import { Button, Header, Icon, RoundButton, Screen, type IconName } from '../com
 import type { LevelDef } from '../game/types';
 import { useStrings, type Strings } from '../lib/i18n';
 import { getLevels, useLevels } from '../state/levels';
-import { useProgress, useStore } from '../state/store';
+import { openLevel, useProgress, useStore } from '../state/store';
 import { useGame } from '../state/useGame';
 import { color, font } from '../theme';
 
@@ -18,11 +18,19 @@ export default function Play() {
   const { unlocked } = useProgress();
   const levels = useLevels();
   // Poziom zapamiętujemy na czas gry. Nie zmieni go zapis wygranej ani pobranie nowych poziomów.
-  const [level, setLevel] = useState(() => levels.find((l) => l.order === unlocked));
+  const [level, setLevel] = useState(() => {
+    const next = levels.find((l) => l.order === unlocked);
+    return active && next ? openLevel(next) : undefined;
+  });
   if (!active) return <Redirect href="/" />;
   if (!level) return <Redirect href="/home" />;
   const following = levels.find((l) => l.order === level.order + 1);
-  return <Game key={level.id} level={level} onNext={following && (() => setLevel(following))} />;
+  // Po kilku przegranych ten sam poziom może dostać lżejszy układ.
+  const retry = () => {
+    const same = levels.find((l) => l.order === level.order);
+    if (same) setLevel(openLevel(same));
+  };
+  return <Game key={level.id} level={level} onRetry={retry} onNext={following && (() => setLevel(openLevel(following)))} />;
 }
 
 function tip(level: LevelDef, moves: number, t: Strings) {
@@ -45,10 +53,10 @@ const Tool = memo(function Tool({ icon, label, spoken = label, count, disabled, 
   );
 });
 
-function Game({ level, onNext }: { level: LevelDef; onNext?: () => void }) {
+function Game({ level, onRetry, onNext }: { level: LevelDef; onRetry: () => void; onNext?: () => void }) {
   const t = useStrings();
   const symbols = useStore((s) => s.settings.symbols);
-  const g = useGame(level);
+  const g = useGame(level, onRetry);
   const exit = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   return (
