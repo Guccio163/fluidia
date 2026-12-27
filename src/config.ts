@@ -1,6 +1,10 @@
-/** Konfiguracja Firebase dla aplikacji web. Nie jest tajna: danych pilnują reguły w firestore.rules. */
+import { Platform } from 'react-native';
+
+/** Konfiguracja Firebase. Nie jest tajna: danych pilnują reguły w firestore.rules. */
 export const firebaseConfig = {
-  apiKey: 'AIzaSyDPZIuKlaj50pVXf-ltgtgd6o6BDqttYaw',
+  // Klucz strony działa tylko pod adresem gry, więc aplikacja na telefon ma osobny.
+  apiKey:
+    Platform.OS === 'web' ? 'AIzaSyDPZIuKlaj50pVXf-ltgtgd6o6BDqttYaw' : 'AIzaSyCVbdzeoeUKg6Sg_TzThCV_SB-rIhUMZDM',
   authDomain: 'fluidia-a3857.firebaseapp.com',
   projectId: 'fluidia-a3857',
   storageBucket: 'fluidia-a3857.firebasestorage.app',
