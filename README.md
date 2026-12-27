@@ -39,6 +39,9 @@ https://guccio163.github.io/fluidia/. Każdy push na `main` uruchamia testy i pu
 - `src/state/account.ts`: logowanie i synchronizacja
 - `firestore.rules`: reguły bazy. Po zmianie uruchom testy, a potem wklej je w konsoli Firebase
 
+W `users` jest prywatny postęp, a w `players` nick i poziom widoczne w rankingu (tylko u osób, które ustawiły nick).
+Nieodpowiedni nick usuniesz w konsoli Firebase, kasując jego dokument w `players`.
+
 Gra czyta bazę raz przy starcie, a wyniki wysyła zbiorczo: co 3 minuty albo przy wyjściu.
 
 ## Gdzie co jest

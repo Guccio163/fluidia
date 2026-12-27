@@ -1,31 +1,16 @@
 import { Redirect, router } from 'expo-router';
-import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
+import { GoogleButton } from '../components/GoogleButton';
 import { Logo } from '../components/Logo';
 import { Button, Screen } from '../components/ui';
 import { GUEST_ENABLED } from '../config';
-import { signInError, useStrings } from '../lib/i18n';
-import { logIn } from '../state/account';
+import { useStrings } from '../lib/i18n';
 import { setActive, GUEST, useStore } from '../state/store';
 import { color, font } from '../theme';
 
 export default function Start() {
   const t = useStrings();
   const active = useStore((s) => s.active);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  const signIn = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError('');
-    try {
-      await logIn();
-    } catch (e) {
-      console.warn('Logowanie nie powiodło się', (e as { code?: string }).code ?? e);
-      setError(signInError(e, t));
-    }
-    setBusy(false);
-  };
   if (active) return <Redirect href="/home" />;
   return (
     <Screen>
@@ -34,8 +19,7 @@ export default function Start() {
         <Text style={styles.tagline}>{t.tagline}</Text>
       </View>
       <View style={styles.actions}>
-        <Button label={busy ? t.signingIn : t.google} onPress={signIn} />
-        {!!error && <Text accessibilityLiveRegion="polite" style={[styles.note, { color: color.text }]}>{error}</Text>}
+        <GoogleButton />
         {GUEST_ENABLED && (
           <>
             <Button kind="secondary" label={t.guest} onPress={() => setActive(GUEST)} />

@@ -1,10 +1,11 @@
 import { deleteUser, onAuthStateChanged, signOut } from 'firebase/auth';
 import { AppState } from 'react-native';
-import { deleteProgress, syncProgress } from '../lib/cloud';
+import { deleteProgress, loadTopPlayers, saveNick, syncProgress } from '../lib/cloud';
 import { auth, db } from '../lib/firebase';
 import { confirmIdentity, signInWithGoogle, signOutOfGoogle } from '../lib/google';
+import type { Player } from '../game/ranking';
 import { mergeProgress, sameProgress } from '../game/progress';
-import { enterAccount, forgetProfile, getState, progressOf, setActive, setProgress, subscribe, GUEST } from './store';
+import { enterAccount, forgetProfile, getState, progressOf, setActive, setNick, setProgress, subscribe, GUEST } from './store';
 import { waitBeforeSync, type SyncClock } from './syncSchedule';
 
 const freshClock = (): SyncClock => ({ lastWrite: 0, failures: 0, lastFailure: 0 });
@@ -24,11 +25,12 @@ const isDirty = (uid: string) => synced?.uid !== uid || !sameProgress(synced.pro
 function sync(uid: string): Promise<void> {
   running ??= (async () => {
     try {
-      const { merged, wrote } = await syncProgress(db, uid, progressOf(uid));
+      const { merged, nick, wrote } = await syncProgress(db, uid, progressOf(uid));
       synced = { uid, progress: merged };
       clock = { ...clock, failures: 0, lastWrite: wrote ? Date.now() : clock.lastWrite };
       // W trakcie zapisu gracz mógł ukończyć kolejny poziom albo usunąć konto.
       if (getState().active === uid) {
+        setNick(uid, nick);
         const next = mergeProgress(progressOf(uid), merged);
         if (!sameProgress(next, progressOf(uid))) setProgress(uid, next);
       }
@@ -123,6 +125,29 @@ export async function deleteAccount(): Promise<boolean> {
   forgetProfile(user.uid);
   await signOutOfGoogle().catch(() => {});
   return true;
+}
+
+/** Zapisuje nick w rankingu, a null usuwa z niego gracza. */
+export async function changeNick(nick: string | null) {
+  const uid = accountId();
+  if (!uid) throw new Error('Brak zalogowanego konta');
+  await running;
+  // Poziom w rankingu musi być taki jak w bazie, więc najpierw wysyłamy zaległy postęp.
+  if (isDirty(uid) && waitBeforeSync(clock, Date.now(), true) === 0) await sync(uid);
+  if (synced?.uid !== uid) throw new Error('Postęp nie jest jeszcze zapisany w bazie');
+  await saveNick(db, uid, nick, synced.progress.unlocked);
+  clock = { ...clock, lastWrite: Date.now() };
+  setNick(uid, nick);
+  ranking = null;
+}
+
+/** Każde pobranie to do 50 odczytów z dziennego limitu, więc przez kilka minut pokazujemy to samo. */
+const RANKING_TTL_MS = 5 * 60_000;
+let ranking: { at: number; players: Player[] } | null = null;
+
+export async function getTopPlayers(): Promise<Player[]> {
+  if (!ranking || Date.now() - ranking.at > RANKING_TTL_MS) ranking = { at: Date.now(), players: await loadTopPlayers(db) };
+  return ranking.players;
 }
 
 export const accountEmail = () => auth.currentUser?.email ?? null;

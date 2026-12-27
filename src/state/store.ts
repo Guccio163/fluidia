@@ -24,6 +24,8 @@ export interface State {
   profiles: Record<string, Progress>;
   /** Dopasowanie trudności do gracza, też osobno dla każdego konta. Nie trafia do bazy. */
   skills: Record<string, Skill>;
+  /** Nicki z rankingu, zapamiętane z bazy. */
+  nicks: Record<string, string>;
   settings: Settings;
 }
 
@@ -35,6 +37,7 @@ let state: State = {
   active: null,
   profiles: {},
   skills: {},
+  nicks: {},
   settings: { sound: true, vibration: true, symbols: false, language: 'auto' },
 };
 
@@ -91,10 +94,17 @@ export function enterAccount(uid: string) {
   set({ active: uid, profiles, skills });
 }
 
+export function setNick(uid: string, nick: string | null) {
+  if ((state.nicks[uid] ?? null) === nick) return;
+  const { [uid]: _, ...nicks } = state.nicks;
+  set({ nicks: nick ? { ...nicks, [uid]: nick } : nicks });
+}
+
 export function forgetProfile(id: string) {
   const { [id]: _, ...profiles } = state.profiles;
   const { [id]: __, ...skills } = state.skills;
-  set({ active: state.active === id ? null : state.active, profiles, skills });
+  const { [id]: ___, ...nicks } = state.nicks;
+  set({ active: state.active === id ? null : state.active, profiles, skills, nicks });
   AsyncStorage.removeItem(OLD_KEY).catch(() => {});
 }
 

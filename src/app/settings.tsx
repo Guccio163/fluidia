@@ -1,10 +1,11 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
+import { GoogleButton } from '../components/GoogleButton';
 import { Button, Header, RoundButton, Screen } from '../components/ui';
 import { useStrings } from '../lib/i18n';
 import { accountEmail, deleteAccount, logOut } from '../state/account';
-import { setActive, setSettings, GUEST, useStore, type Settings } from '../state/store';
+import { setSettings, GUEST, useStore, type Settings } from '../state/store';
 import { color, font } from '../theme';
 
 // react-native-web ma osobną właściwość na kolor włączonego przełącznika.
@@ -14,6 +15,7 @@ export default function SettingsScreen() {
   const t = useStrings();
   const settings = useStore((s) => s.settings);
   const active = useStore((s) => s.active);
+  const nick = useStore((s) => (s.active && s.nicks[s.active]) || null);
   const [asking, setAsking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -24,7 +26,7 @@ export default function SettingsScreen() {
   const leave = async () => {
     if (busy) return;
     setBusy(true);
-    await (active === GUEST ? setActive(null) : logOut());
+    await logOut();
     toStart();
   };
   const remove = async () => {
@@ -81,6 +83,12 @@ export default function SettingsScreen() {
             </View>
           </View>
         )}
+        {active !== GUEST && (
+          <Pressable accessibilityRole="link" style={styles.row} onPress={() => router.push('/ranking')}>
+            <Text style={[styles.label, { flex: 1 }]}>{t.yourNick}</Text>
+            <Text style={styles.note}>{nick ?? t.nickNone}</Text>
+          </Pressable>
+        )}
         <Pressable accessibilityRole="link" style={styles.row} onPress={() => router.push('/privacy')}>
           <Text style={styles.label}>{t.privacy}</Text>
         </Pressable>
@@ -93,7 +101,9 @@ export default function SettingsScreen() {
           </View>
         ) : (
           <View style={{ marginTop: 20, gap: 12 }}>
-            <Button kind="secondary" label={active === GUEST ? t.signOut : t.logOut} onPress={leave} />
+            {active === GUEST
+              ? <><GoogleButton /><Text style={[styles.note, { textAlign: 'center' }]}>{t.guestNote}</Text></>
+              : <Button kind="secondary" label={t.logOut} onPress={leave} />}
             {active !== GUEST && (
               <Text accessibilityRole="button" onPress={() => setAsking(true)} style={styles.delete}>{t.deleteAccount}</Text>
             )}

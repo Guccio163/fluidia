@@ -2,10 +2,10 @@
 import { initializeApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, GoogleAuthProvider, signInWithCredential } from 'firebase/auth';
 import {
-  collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, serverTimestamp, setDoc,
+  collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, query, serverTimestamp, setDoc,
 } from 'firebase/firestore/lite';
 import { describe, expect, it } from 'vitest';
-import { deleteProgress, syncProgress } from '../../src/lib/cloud';
+import { deleteProgress, loadTopPlayers, saveNick, syncProgress } from '../../src/lib/cloud';
 import { emptyProgress, type Progress } from '../../src/game/progress';
 
 let n = 0;
@@ -25,8 +25,8 @@ function guest() {
   return db;
 }
 /** Cofa czas ostatniego zapisu z pominięciem reguł, żeby nie czekać minuty w teście. */
-async function ageLastWrite(uid: string) {
-  const url = `http://127.0.0.1:8085/v1/projects/demo-fluidia/databases/(default)/documents/users/${uid}?updateMask.fieldPaths=updatedAt`;
+async function ageLastWrite(uid: string, kind = 'users') {
+  const url = `http://127.0.0.1:8085/v1/projects/demo-fluidia/databases/(default)/documents/${kind}/${uid}?updateMask.fieldPaths=updatedAt`;
   const res = await fetch(url, {
     method: 'PATCH',
     headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
@@ -41,9 +41,9 @@ const good = () => ({ unlocked: 2, results: 'l1-aa:3:5;', updatedAt: serverTimes
 describe('synchronizacja', () => {
   it('łączy postęp z dwóch urządzeń i nie zapisuje bez potrzeby', async () => {
     const { db, uid } = await player();
-    expect(await syncProgress(db, uid, some)).toEqual({ merged: some, wrote: true });
+    expect(await syncProgress(db, uid, some)).toEqual({ merged: some, nick: null, wrote: true });
     // Drugie urządzenie, jeszcze puste: pobiera postęp i niczego nie zapisuje.
-    expect(await syncProgress(db, uid, emptyProgress)).toEqual({ merged: some, wrote: false });
+    expect(await syncProgress(db, uid, emptyProgress)).toEqual({ merged: some, nick: null, wrote: false });
     await ageLastWrite(uid);
     const { merged, wrote } = await syncProgress(db, uid, { unlocked: 6 });
     expect(wrote).toBe(true);
@@ -109,5 +109,54 @@ describe('reguły bazy', () => {
   it('przyjmuje duży, ale poprawny postęp', async () => {
     const { db, uid } = await player();
     await setDoc(doc(db, 'users', uid), { ...good(), results: 'l1000-abcdefg:3:120;'.repeat(2000) });
+  });
+});
+
+describe('ranking', () => {
+  const joined = async (nick: string, unlocked: number) => {
+    const p = await player();
+    await syncProgress(p.db, p.uid, { unlocked });
+    await saveNick(p.db, p.uid, nick, unlocked);
+    return p;
+  };
+  it('pokazuje nicki od najwyższego poziomu i idzie za postępem', async () => {
+    const one = await joined('Żółta Łódź', 4000);
+    const two = await joined('Bąbel_2', 4100);
+    const mine = (list: { uid: string }[]) => list.filter((p) => [one.uid, two.uid].includes(p.uid));
+    expect(mine(await loadTopPlayers(one.db))).toEqual([
+      { uid: two.uid, nick: 'Bąbel_2', level: 4100 }, { uid: one.uid, nick: 'Żółta Łódź', level: 4000 },
+    ]);
+    await ageLastWrite(one.uid);
+    await ageLastWrite(one.uid, 'players');
+    expect(await syncProgress(one.db, one.uid, { unlocked: 4200 })).toMatchObject({ nick: 'Żółta Łódź', wrote: true });
+    expect(mine(await loadTopPlayers(two.db))[0]).toEqual({ uid: one.uid, nick: 'Żółta Łódź', level: 4200 });
+  });
+  it('nie przyjmuje zawyżonego poziomu, złego nicku ani cudzego wpisu', async () => {
+    const { db, uid } = await player();
+    await denied(saveNick(db, uid, 'Bez postępu', 1));
+    await syncProgress(db, uid, some);
+    await denied(saveNick(db, uid, 'Oszust', 5));
+    for (const nick of ['ab', 'a'.repeat(17), ' abc', 'abc ', '<b>x</b>', 'a\nb', '😀😀😀']) await denied(saveNick(db, uid, nick, 4));
+    await denied(setDoc(doc(db, 'players', uid), { nick: 'Dobry', level: 4, updatedAt: serverTimestamp(), email: 'x' }));
+    await saveNick(db, uid, 'Dobry', 4);
+    await denied(saveNick(db, uid, 'Za szybko', 4));
+    const other = await player();
+    await denied(saveNick(other.db, uid, 'Podmiana', 4));
+    await denied(deleteDoc(doc(other.db, 'players', uid)));
+  });
+  it('gość nie widzi rankingu, a gracz nie pobierze całej bazy', async () => {
+    const { db } = await player();
+    await denied(loadTopPlayers(guest()));
+    await denied(getDocs(collection(db, 'players')));
+    await denied(getDocs(query(collection(db, 'players'), limit(51))));
+  });
+  it('nick da się usunąć, a usunięcie konta kasuje też wpis', async () => {
+    const { db, uid } = await joined('Na chwilę', 7);
+    await saveNick(db, uid, null, 7);
+    expect((await getDoc(doc(db, 'players', uid))).exists()).toBe(false);
+    await saveNick(db, uid, 'Znowu ja', 7);
+    await deleteProgress(db, uid);
+    expect((await getDoc(doc(db, 'players', uid))).exists()).toBe(false);
+    expect((await getDoc(doc(db, 'users', uid))).exists()).toBe(false);
   });
 });
