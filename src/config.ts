@@ -21,6 +21,8 @@ export const EMULATOR_HOST = process.env.EXPO_PUBLIC_FIREBASE_EMULATOR ?? '';
 export const TESTER_ENABLED = true;
 
 export const SITE_URL = 'https://guccio163.github.io/fluidia';
+export const RELEASES_URL = 'https://github.com/Guccio163/fluidia/releases';
+export const apkUrl = (version: string) => `${RELEASES_URL}/download/v${version}/fluidia.apk`;
 /** E-mail w polityce prywatności. Pusty = kontakt przez zgłoszenia w repozytorium. */
 export const CONTACT_EMAIL = '';
 export const ISSUES_URL = 'https://github.com/Guccio163/fluidia/issues';

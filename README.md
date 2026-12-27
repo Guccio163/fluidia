@@ -58,4 +58,13 @@ npm run build:apk
 
 Gotowy plik trafia do `apk/`. Skrypt podpisuje go kluczem z `~/Fluidia-klucz-podpisu` (inne miejsce: `FLUIDIA_KEY_DIR`).
 Klucza i hasła nie wolno dodawać do repozytorium. Bez nich nie da się wydać aktualizacji, więc trzeba mieć ich kopię.
-Przed każdym nowym wydaniem zwiększ `version` i `android.versionCode` w `app.json`.
+
+### Nowa wersja dla graczy
+
+1. Zwiększ `version` i `android.versionCode` w `app.json` i zapisz zmiany w git.
+2. Uruchom `npm run release`.
+
+Skrypt wystawia APK na GitHub Releases, sprawdza, że da się je pobrać, i publikuje `public/app/version.json`.
+Od tej chwili starsze wersje pokazują ekran aktualizacji i nie pozwalają grać dalej.
+
+Wersja do Google Play nie może mieć tego mechanizmu ani uprawnienia `REQUEST_INSTALL_PACKAGES`.

@@ -7,11 +7,14 @@
     "@expo/metro-runtime": "~58.0.19",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "~58.1.5",
+    "expo-application": "~58.1.2",
     "expo-asset": "~58.0.21",
     "expo-audio": "~58.0.12",
     "expo-constants": "~58.0.16",
+    "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.12",
     "expo-haptics": "~58.0.8",
+    "expo-intent-launcher": "~58.0.3",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.18",
     "expo-localization": "~58.0.5",
@@ -51,7 +54,8 @@
     "levels": "tsx scripts/levels.ts",
     "test:firebase": "npx -y firebase-tools@16 emulators:exec --project demo-fluidia --only auth,firestore \"vitest run tests/firebase\"",
     "build:web": "WEB_BASE_URL=/fluidia expo export --platform web --clear && cp dist/index.html dist/404.html",
-    "build:apk": "./scripts/build-apk.sh"
+    "build:apk": "./scripts/build-apk.sh",
+    "release": "./scripts/release.sh"
   },
   "private": true,
   "type": "module"
