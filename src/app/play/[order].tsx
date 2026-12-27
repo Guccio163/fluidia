@@ -1,4 +1,5 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Board } from '../../components/Board';
@@ -6,26 +7,29 @@ import { Confetti } from '../../components/Confetti';
 import { Button, Header, Icon, RoundButton, Screen, Star, type IconName } from '../../components/ui';
 import type { LevelDef } from '../../game/types';
 import { useStrings, type Strings } from '../../lib/i18n';
-import { levelByOrder, levels } from '../../state/levels';
-import { useStore } from '../../state/store';
+import { getLevels, useLevels } from '../../state/levels';
+import { useProgress, useStore } from '../../state/store';
 import { useGame } from '../../state/useGame';
 import { color, font } from '../../theme';
 
 export default function Play() {
   const { order } = useLocalSearchParams<{ order: string }>();
-  const unlocked = useStore((s) => s.unlocked);
-  const tester = useStore((s) => s.tester);
-  const level = levelByOrder(Number(order));
-  if (!tester) return <Redirect href="/" />;
-  if (!level || level.order > unlocked) return <Redirect href="/levels" />;
-  return <Game key={level.id} level={level} />;
+  const active = useStore((s) => s.active);
+  if (!active) return <Redirect href="/" />;
+  return <Entry key={order} order={Number(order)} />;
 }
 
-const FIRST_HIDDEN = levels.find((l) => l.hidden)?.order;
+function Entry({ order }: { order: number }) {
+  // Poziom zapamiętujemy na czas gry, żeby pobranie nowych poziomów nie zmieniło go w trakcie.
+  const [level] = useState(() => getLevels().find((l) => l.order === order));
+  const { unlocked } = useProgress();
+  if (!level || level.order > unlocked) return <Redirect href="/levels" />;
+  return <Game level={level} />;
+}
 
 function tip(level: LevelDef, moves: number, t: Strings) {
   if (level.order === 1) return moves ? t.tutorial2 : t.tutorial;
-  if (level.order === FIRST_HIDDEN) return t.hiddenTip;
+  if (level.order === getLevels().find((l) => l.hidden)?.order) return t.hiddenTip;
   return '';
 }
 
@@ -48,7 +52,7 @@ function Game({ level }: { level: LevelDef }) {
   const symbols = useStore((s) => s.settings.symbols);
   const g = useGame(level);
   const special = level.difficulty === 'hard' ? t.hard : level.difficulty === 'expert' ? t.expert : null;
-  const hasNext = level.order < levels.length;
+  const hasNext = level.order < useLevels().length;
   const exit = () => (router.canGoBack() ? router.back() : router.replace('/levels'));
 
   return (

@@ -5,6 +5,8 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { prepareSounds } from '../lib/feedback';
+import { startAccount } from '../state/account';
+import { refreshLevels } from '../state/levels';
 import { loadStore, useStore } from '../state/store';
 import { color } from '../theme';
 
@@ -13,8 +15,10 @@ export default function RootLayout() {
   const ready = useStore((s) => s.ready);
   useEffect(() => {
     loadStore();
+    refreshLevels();
     prepareSounds();
   }, []);
+  useEffect(() => (ready ? startAccount() : undefined), [ready]);
   if (!ready || !(fonts || fontError)) return <View style={{ flex: 1, backgroundColor: color.bgBottom }} />;
   return (
     <SafeAreaProvider>

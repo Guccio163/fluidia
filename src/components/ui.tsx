@@ -43,7 +43,7 @@ export function Screen({ children }: { children: ReactNode }) {
 }
 
 export function Button({ label, onPress, kind = 'primary', style }: {
-  label: string; onPress: () => void; kind?: 'primary' | 'secondary'; style?: StyleProp<ViewStyle>;
+  label: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; style?: StyleProp<ViewStyle>;
 }) {
   const primary = kind === 'primary';
   return (
@@ -52,7 +52,7 @@ export function Button({ label, onPress, kind = 'primary', style }: {
       onPress={() => { playSound('select'); vibrate('tap'); onPress(); }}
       style={({ pressed }) => [
         styles.button,
-        primary ? styles.primary : styles.secondary,
+        styles[kind],
         pressed && { transform: [{ translateY: 3 }], borderBottomWidth: 1, marginTop: 0, marginBottom: 3 },
         style,
       ]}
@@ -92,6 +92,7 @@ const styles = StyleSheet.create({
   },
   primary: { backgroundColor: color.accent, borderBottomColor: '#C98A12' },
   secondary: { backgroundColor: color.panelEdge, borderBottomColor: '#1A1240' },
+  danger: { backgroundColor: '#C22F55', borderBottomColor: '#7A1733' },
   buttonText: { fontFamily: font.bold, fontSize: 19, textAlign: 'center' },
   round: {
     width: 46, height: 46, borderRadius: 15, backgroundColor: color.panel, alignItems: 'center', justifyContent: 'center',

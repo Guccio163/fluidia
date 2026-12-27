@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { FlatList, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Button, Header, Icon, RoundButton, Screen, Star } from '../components/ui';
 import type { LevelDef } from '../game/types';
 import { useStrings } from '../lib/i18n';
-import { levels } from '../state/levels';
-import { useStore } from '../state/store';
+import { useLevels } from '../state/levels';
+import { useProgress, useStore } from '../state/store';
 import { color, font } from '../theme';
 
 const COLUMNS = 5;
@@ -38,8 +38,9 @@ function Tile({ level, current, locked, stars }: { level: LevelDef; current: boo
 
 export default function Levels() {
   const t = useStrings();
-  const unlocked = useStore((s) => s.unlocked);
-  const results = useStore((s) => s.results);
+  const levels = useLevels();
+  const active = useStore((s) => s.active);
+  const { unlocked, results } = useProgress();
   const current = Math.min(unlocked, levels.length);
   // Lista nie może zacząć się za nisko, bo ostatnie rzędy nie wypełniłyby ekranu.
   const { height } = useWindowDimensions();
@@ -47,6 +48,7 @@ export default function Levels() {
   const rows = Math.ceil(levels.length / COLUMNS);
   const firstRow = Math.max(0, Math.min(Math.floor((current - 1) / COLUMNS) - 2, rows - visible));
   const total = levels.reduce((n, l) => n + (results[l.id]?.stars ?? 0), 0);
+  if (!active) return <Redirect href="/" />;
   return (
     <Screen>
       <Header

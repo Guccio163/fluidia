@@ -4,7 +4,18 @@ import { useStore } from '../state/store';
 const pl = {
   tagline: 'Przelewaj, układaj, oddychaj.',
   google: 'Zaloguj przez Google',
-  googleSoon: 'Logowanie Google włączymy, gdy będzie gotowa baza danych. Na razie graj jako tester.',
+  signingIn: 'Logowanie…',
+  offline: 'Brak połączenia z internetem. Spróbuj ponownie za chwilę.',
+  popupBlocked: 'Przeglądarka zablokowała okno logowania. Zezwól na wyskakujące okna i spróbuj ponownie.',
+  signInFailed: 'Logowanie nie powiodło się. Spróbuj ponownie.',
+  privacy: 'Polityka prywatności',
+  account: 'Konto Google',
+  logOut: 'Wyloguj się',
+  deleteAccount: 'Usuń konto',
+  deleteText: 'Usuniemy Twoje konto i cały postęp, także z tego urządzenia. Tego nie da się cofnąć. Google poprosi o ponowne zalogowanie.',
+  deleteConfirm: 'Usuń na zawsze',
+  deleteFailed: 'Nie udało się usunąć konta. Spróbuj ponownie.',
+  cancel: 'Anuluj',
   tester: 'Graj jako tester',
   testerNote: 'Postęp zostaje tylko na tym urządzeniu.',
   levels: 'Poziomy',
@@ -44,7 +55,18 @@ const pl = {
 const en: typeof pl = {
   tagline: 'Pour, sort, breathe.',
   google: 'Sign in with Google',
-  googleSoon: 'Google sign-in will be turned on once the database is ready. For now, play as a tester.',
+  signingIn: 'Signing in…',
+  offline: 'No internet connection. Try again in a moment.',
+  popupBlocked: 'Your browser blocked the sign-in window. Allow pop-ups and try again.',
+  signInFailed: 'Sign-in failed. Please try again.',
+  privacy: 'Privacy policy',
+  account: 'Google account',
+  logOut: 'Sign out',
+  deleteAccount: 'Delete account',
+  deleteText: 'This deletes your account and all progress, also on this device. It cannot be undone. Google will ask you to sign in again.',
+  deleteConfirm: 'Delete forever',
+  deleteFailed: 'The account could not be deleted. Please try again.',
+  cancel: 'Cancel',
   tester: 'Play as a tester',
   testerNote: 'Progress stays on this device only.',
   levels: 'Levels',
@@ -84,7 +106,17 @@ const en: typeof pl = {
 export type Strings = typeof pl;
 const deviceLanguage = getLocales()[0]?.languageCode === 'pl' ? 'pl' : 'en';
 
-export function useStrings(): Strings {
+export function useLanguage(): 'pl' | 'en' {
   const choice = useStore((s) => s.settings.language);
-  return (choice === 'auto' ? deviceLanguage : choice) === 'pl' ? pl : en;
+  return choice === 'auto' ? deviceLanguage : choice;
+}
+
+export const useStrings = (): Strings => (useLanguage() === 'pl' ? pl : en);
+
+/** Zamienia błąd logowania na zdanie dla gracza. */
+export function signInError(e: unknown, t: Strings): string {
+  const code = (e as { code?: string }).code;
+  if (code === 'auth/network-request-failed') return t.offline;
+  if (code === 'auth/popup-blocked') return t.popupBlocked;
+  return t.signInFailed;
 }

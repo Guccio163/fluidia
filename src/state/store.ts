@@ -1,33 +1,32 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
+import { emptyProgress, mergeProgress, mergeResult, type Progress, type Result } from '../game/progress';
 
-export interface Result {
-  stars: 1 | 2 | 3;
-  moves: number;
-}
 export interface Settings {
   sound: boolean;
   vibration: boolean;
   symbols: boolean;
   language: 'auto' | 'pl' | 'en';
 }
+
+export const TESTER = 'tester';
+
 export interface State {
   ready: boolean;
-  tester: boolean;
-  /** Numer najdalszego odblokowanego poziomu. */
-  unlocked: number;
-  /** Najlepsze wyniki według identyfikatora poziomu. */
-  results: Record<string, Result>;
+  /** Kto teraz gra: identyfikator konta, TESTER albo null na ekranie startowym. */
+  active: string | null;
+  /** Postęp osobno dla każdego konta na tym urządzeniu. */
+  profiles: Record<string, Progress>;
   settings: Settings;
 }
 
-const KEY = 'fluidia/v1';
+const KEY = 'fluidia/v2';
+const OLD_KEY = 'fluidia/v1';
 const listeners = new Set<() => void>();
 let state: State = {
   ready: false,
-  tester: false,
-  unlocked: 1,
-  results: {},
+  active: null,
+  profiles: {},
   settings: { sound: true, vibration: true, symbols: false, language: 'auto' },
 };
 
@@ -43,7 +42,7 @@ function set(patch: Partial<State>, persist = true) {
 export async function loadStore() {
   try {
     const raw = await AsyncStorage.getItem(KEY);
-    const saved = raw ? (JSON.parse(raw) as Partial<State>) : {};
+    const saved = raw ? (JSON.parse(raw) as Partial<State>) : await migrate();
     set({ ...saved, settings: { ...state.settings, ...saved.settings }, ready: true }, false);
   } catch (e) {
     console.warn('Odczyt postępu nie powiódł się', e);
@@ -51,24 +50,51 @@ export async function loadStore() {
   }
 }
 
-export const getState = () => state;
-export const setTester = (tester: boolean) => set({ tester });
-export const setSettings = (patch: Partial<Settings>) => set({ settings: { ...state.settings, ...patch } });
+/** Pierwsza wersja APK zapisywała postęp testera w innym układzie. */
+async function migrate(): Promise<Partial<State>> {
+  const raw = await AsyncStorage.getItem(OLD_KEY);
+  if (!raw) return {};
+  const old = JSON.parse(raw) as Partial<Progress> & { tester?: boolean; settings?: Settings };
+  return {
+    active: old.tester ? TESTER : null,
+    profiles: { [TESTER]: { unlocked: old.unlocked ?? 1, results: old.results ?? {} } },
+    ...(old.settings ? { settings: old.settings } : {}),
+  };
+}
 
-/** Zostaje zawsze lepszy wynik, a odblokowane poziomy nigdy się nie cofają. */
-export function mergeResult(a: Result | undefined, b: Result): Result {
-  if (!a) return b;
-  return { stars: Math.max(a.stars, b.stars) as Result['stars'], moves: Math.min(a.moves, b.moves) };
+export const getState = () => state;
+export const setSettings = (patch: Partial<Settings>) => set({ settings: { ...state.settings, ...patch } });
+export const setActive = (active: string | null) => set({ active });
+
+export const progressOf = (id: string): Progress => state.profiles[id] ?? emptyProgress;
+
+export function setProgress(id: string, progress: Progress) {
+  set({ profiles: { ...state.profiles, [id]: progress } });
+}
+
+/** Po zalogowaniu postęp testera przechodzi na konto i znika z trybu testera. */
+export function enterAccount(uid: string) {
+  const { [TESTER]: tester, ...profiles } = state.profiles;
+  profiles[uid] = mergeProgress(profiles[uid] ?? emptyProgress, tester ?? emptyProgress);
+  set({ active: uid, profiles });
+}
+
+export function forgetProfile(id: string) {
+  const { [id]: _, ...profiles } = state.profiles;
+  set({ active: state.active === id ? null : state.active, profiles });
+  AsyncStorage.removeItem(OLD_KEY).catch(() => {});
 }
 
 export function saveResult(id: string, order: number, result: Result) {
-  set({
-    results: { ...state.results, [id]: mergeResult(state.results[id], result) },
-    unlocked: Math.max(state.unlocked, order + 1),
+  if (!state.active) return;
+  const p = progressOf(state.active);
+  setProgress(state.active, {
+    unlocked: Math.max(p.unlocked, order + 1),
+    results: { ...p.results, [id]: mergeResult(p.results[id], result) },
   });
 }
 
-const subscribe = (l: () => void) => {
+export const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
 };
@@ -76,3 +102,6 @@ const subscribe = (l: () => void) => {
 export function useStore<T>(select: (s: State) => T): T {
   return useSyncExternalStore(subscribe, () => select(state), () => select(state));
 }
+
+export const useProgress = () =>
+  useStore((s) => (s.active ? s.profiles[s.active] : undefined) ?? emptyProgress);

@@ -9,7 +9,29 @@ Projekt wymaga Node 24 (`nvm use`).
 | `npm run web` | uruchamia grę w przeglądarce |
 | `npm test` | testy silnika, solvera i wszystkich poziomów |
 | `npm run typecheck` | sprawdza typy |
-| `npm run levels:build` | tworzy od nowa `levels/levels.json` |
+| `npm run test:firebase` | testy reguł bazy i synchronizacji na lokalnym emulatorze (wymaga Javy 21+) |
+| `npm run levels -- …` | dodaje, zamienia, usuwa lub sprawdza pojedyncze poziomy |
+| `npm run levels:build -- --force` | tworzy wszystkie poziomy od nowa, także te dodane ręcznie |
+
+## Poziomy
+
+```bash
+npm run levels -- add --colors 8 --capacity 6 --difficulty hard --hidden half
+npm run levels -- add --vials "ABAB,BABA,," --capacity 4 --difficulty easy
+npm run levels -- replace --order 37 --colors 6 --difficulty medium
+npm run levels -- remove --order 37
+```
+
+Komenda zapisze tylko poziom, który solver umie przejść. Litery w `--vials` to kolory od dna do góry.
+Gra na telefonie raz dziennie pobiera nowe poziomy ze strony (`public/levels`), więc wystarczy opublikować stronę.
+
+## Konta i baza
+
+- `src/config.ts`: konfiguracja Firebase i włącznik trybu testera
+- `src/state/account.ts`: logowanie i synchronizacja
+- `firestore.rules`: reguły bazy. Po zmianie uruchom testy, a potem wklej je w konsoli Firebase
+
+Gra czyta bazę raz przy starcie, a wyniki wysyła zbiorczo: co 3 minuty albo przy wyjściu.
 
 ## Gdzie co jest
 

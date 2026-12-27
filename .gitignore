@@ -53,3 +53,7 @@ yarn-error.*
 *service-account*.json
 *-firebase-adminsdk-*.json
 *.keystore
+
+# logi emulatora Firebase
+*-debug.log
+.firebase/

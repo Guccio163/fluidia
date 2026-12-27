@@ -3,8 +3,10 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Button, Screen } from '../components/ui';
 import { Vial } from '../components/Vial';
-import { useStrings } from '../lib/i18n';
-import { setTester, useStore } from '../state/store';
+import { TESTER_ENABLED } from '../config';
+import { signInError, useStrings } from '../lib/i18n';
+import { logIn } from '../state/account';
+import { setActive, TESTER, useStore } from '../state/store';
 import { color, font } from '../theme';
 
 const cells = (...colors: number[]) => colors.map((c) => ({ color: c, hidden: false }));
@@ -13,9 +15,22 @@ const SIZE = { w: 50, h: 182, unit: 39, head: 23 };
 
 export default function Start() {
   const t = useStrings();
-  const tester = useStore((s) => s.tester);
-  const [notice, setNotice] = useState(false);
-  if (tester) return <Redirect href="/levels" />;
+  const active = useStore((s) => s.active);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const signIn = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError('');
+    try {
+      await logIn();
+    } catch (e) {
+      console.warn('Logowanie nie powiodło się', (e as { code?: string }).code ?? e);
+      setError(signInError(e, t));
+    }
+    setBusy(false);
+  };
+  if (active) return <Redirect href="/levels" />;
   return (
     <Screen>
       <View style={styles.hero}>
@@ -31,10 +46,15 @@ export default function Start() {
         <Text style={styles.tagline}>{t.tagline}</Text>
       </View>
       <View style={styles.actions}>
-        <Button label={t.google} onPress={() => setNotice(true)} />
-        {notice && <Text accessibilityLiveRegion="polite" style={styles.note}>{t.googleSoon}</Text>}
-        <Button kind="secondary" label={t.tester} onPress={() => { setTester(true); router.replace('/levels'); }} />
-        <Text style={styles.note}>{t.testerNote}</Text>
+        <Button label={busy ? t.signingIn : t.google} onPress={signIn} />
+        {!!error && <Text accessibilityLiveRegion="polite" style={[styles.note, { color: color.text }]}>{error}</Text>}
+        {TESTER_ENABLED && (
+          <>
+            <Button kind="secondary" label={t.tester} onPress={() => setActive(TESTER)} />
+            <Text style={styles.note}>{t.testerNote}</Text>
+          </>
+        )}
+        <Text accessibilityRole="link" onPress={() => router.push('/privacy')} style={[styles.note, styles.link]}>{t.privacy}</Text>
       </View>
     </Screen>
   );
@@ -47,4 +67,5 @@ const styles = StyleSheet.create({
   tagline: { fontFamily: font.regular, fontSize: 19, color: color.muted },
   actions: { padding: 24, gap: 12, width: '100%', maxWidth: 440, alignSelf: 'center' },
   note: { fontFamily: font.regular, fontSize: 15, lineHeight: 21, color: color.muted, textAlign: 'center' },
+  link: { textDecorationLine: 'underline', paddingVertical: 8 },
 });
