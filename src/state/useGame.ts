@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EXTRA_VIALS_PER_LEVEL, moveLimit, undoLimit } from '../game/config';
-import { addEmptyVial, applyMove, createBoard, getMove, hasUsefulMove, isComplete, isWon } from '../game/engine';
+import { addEmptyVial, applyMove, createBoard, getMove, hasUsefulMove, isComplete, isLocked, isWon } from '../game/engine';
 import type { Board, LevelDef, Move, Vial } from '../game/types';
 import { MOVE_MS, pourMs, RETURN_MS } from '../components/Vial';
 import { playSound, vibrate } from '../lib/feedback';
@@ -73,6 +73,10 @@ export function useGame(level: LevelDef, onRetry: () => void) {
       playSound('error');
       vibrate('error');
     };
+    if (isLocked(board, index)) {
+      if (!busy) refuse(index);
+      return;
+    }
     if (selected === null) {
       if (busy || !board.vials[index].length) return;
       if (isComplete(board.vials[index], board.capacity)) return;

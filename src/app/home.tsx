@@ -24,7 +24,7 @@ export default function Home() {
         {level ? (
           <>
             <Text style={styles.level}>{t.level} {level.order}</Text>
-            <DifficultyTag difficulty={level.difficulty} />
+            <DifficultyTag level={level} />
             <Button label={t.play} style={styles.play} onPress={() => router.push('/play')} />
           </>
         ) : <Text style={styles.done}>{t.allDone}</Text>}

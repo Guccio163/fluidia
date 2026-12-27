@@ -11,6 +11,7 @@ import { webLayer } from '../lib/webLayer';
 import { color, font, HIDDEN, LIQUIDS } from '../theme';
 import { Sparkles } from './Sparkles';
 import { ColorSymbol } from './Symbol';
+import { LabelMark, LockMark } from './VialMarks';
 
 export const MOVE_MS = 240;
 export const RETURN_MS = 220;
@@ -39,6 +40,9 @@ interface Props {
   selected: boolean;
   complete: boolean;
   symbols: boolean;
+  /** Numer koloru etykiety i zamkniętej kłódki. */
+  label: number | null;
+  lock: number | null;
   shakeKey: number;
   job: PourJob | null;
 }
@@ -155,7 +159,7 @@ const Glass = memo(function Glass({ w, h, capped, tint }: { w: number; h: number
   );
 });
 
-export const Vial = memo(function Vial({ cells, capacity, size, x, y, selected, complete, symbols, shakeKey, job }: Props) {
+export const Vial = memo(function Vial({ cells, capacity, size, x, y, selected, complete, symbols, label, lock, shakeKey, job }: Props) {
   const { w, h, unit } = size;
   const W = w - WALL * 2;
   const H = h - WALL;
@@ -262,6 +266,8 @@ export const Vial = memo(function Vial({ cells, capacity, size, x, y, selected, 
         ))}
       </View>
       <Glass w={w} h={h} capped={complete} tint={cells[0] ? LIQUIDS[cells[0].color][1] : '#fff'} />
+      {label !== null && <LabelMark index={label} w={w} h={h} />}
+      {lock !== null && <LockMark index={lock} w={w} h={h} />}
       {complete && <Sparkles width={w} height={h} tint={LIQUIDS[cells[0].color][1]} />}
     </Animated.View>
   );

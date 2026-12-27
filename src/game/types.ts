@@ -11,14 +11,22 @@ export interface LevelDef {
   vials: string[];
   /** Maska ukrytych warstw, np. "110" = dwie dolne warstwy zakryte. */
   hidden?: string[];
+  /** Etykiety: litera jedynego koloru, który przyjmie dana fiolka, albo ''. */
+  labels?: string[];
+  /** Kłódki: litera koloru, którego ukończenie otwiera daną fiolkę, albo ''. */
+  locks?: string[];
   /** Liczba ruchów w najlepszym rozwiązaniu znalezionym przez solver. */
   par: number;
+  /** Numer finału, od 1. Finał ma własną nazwę. */
+  finale?: number;
   /** Układy tego samego poziomu dla słabszych i lepszych graczy. */
   easier?: Layout;
   harder?: Layout;
 }
 
-export type Layout = Pick<LevelDef, 'id' | 'capacity' | 'vials' | 'hidden' | 'par'>;
+/** Sam układ planszy, bez rozwiązania. */
+export type Setup = Pick<LevelDef, 'capacity' | 'vials' | 'hidden' | 'labels' | 'locks'>;
+export type Layout = Setup & Pick<LevelDef, 'id' | 'par'>;
 
 /** Który układ dostaje gracz: lżejszy, zwykły czy trudniejszy. */
 export type Track = -1 | 0 | 1;
@@ -33,6 +41,9 @@ export type Vial = readonly Cell[];
 export interface Board {
   capacity: number;
   vials: readonly Vial[];
+  /** Numery kolorów etykiet i kłódek. Brak wpisu = zwykła fiolka. */
+  labels: readonly (number | null)[];
+  locks: readonly (number | null)[];
 }
 
 export interface Move {

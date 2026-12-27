@@ -12,7 +12,7 @@ Projekt wymaga Node 24 (`nvm use`).
 | `npm run typecheck` | sprawdza typy |
 | `npm run test:firebase` | testy reguł bazy i synchronizacji na lokalnym emulatorze (wymaga Javy 21+) |
 | `npm run levels -- …` | dodaje, zamienia, usuwa lub sprawdza pojedyncze poziomy |
-| `npm run levels:build -- --force` | tworzy wszystkie poziomy od nowa, także te dodane ręcznie |
+| `npm run levels:build -- --force` | tworzy wszystkie poziomy od nowa, także te dodane ręcznie; `--from 50` zostawia poziomy 1–49 |
 
 ## Poziomy
 
@@ -25,6 +25,13 @@ npm run levels -- remove --order 37
 
 Każdy poziom ma układ zwykły oraz `easier` i `harder`. Gra sama wybiera jeden z nich po cichu, na podstawie ostatnich
 wygranych i przegranych (`src/game/adapt.ts`). Poziomy dodane komendą mają tylko układ zwykły.
+
+Od poziomu 50 (`src/game/curve.ts`) dochodzą:
+
+- fiolki z etykietą (`labels`), które przyjmują jeden kolor;
+- fiolki z kłódką (`locks`), które otwiera ukończenie wskazanego koloru;
+- obrazki, czyli układy zaczynające się od wzoru;
+- finały co 25 poziomów (`finale`) z własną nazwą.
 
 Komenda zapisze tylko poziom, który solver umie przejść. Litery w `--vials` to kolory od dna do góry.
 Gra na telefonie raz dziennie pobiera nowe poziomy ze strony (`public/levels`), więc wystarczy opublikować stronę.

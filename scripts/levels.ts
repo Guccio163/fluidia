@@ -8,7 +8,7 @@
  *   npm run levels -- check
  */
 import { parseArgs } from 'node:util';
-import { finalizeLevel, generateLevel, type HiddenMode } from '../src/game/generator';
+import { finalizeLevel, generateLevel, hiddenMask, type HiddenMode } from '../src/game/generator';
 import { solve } from '../src/game/solver';
 import { layoutsOf } from '../src/game/adapt';
 import type { Difficulty, LevelDef } from '../src/game/types';
@@ -37,8 +37,9 @@ function make(order: number): LevelDef {
   const difficulty = oneOf<Difficulty>('difficulty', o.difficulty!, ['easy', 'medium', 'hard', 'expert']);
   const hidden = oneOf<HiddenMode>('hidden', o.hidden!, ['none', 'half', 'all']);
   const capacity = number('capacity', o.capacity, 2, 12);
+  const fromVials = (vials: string[]) => finalizeLevel({ order, difficulty }, { capacity, vials, hidden: hiddenMask(vials, hidden) });
   const level = o.vials !== undefined
-    ? finalizeLevel({ order, difficulty, capacity, hidden }, o.vials.split(',').map((v) => v.trim().toUpperCase()))
+    ? fromVials(o.vials.split(',').map((v) => v.trim().toUpperCase()))
     : generateLevel({
         order, difficulty, capacity, hidden, seed: String(Date.now()),
         colors: number('colors', o.colors, 2, 12), empty: number('empty', o.empty, 1, 4),
@@ -58,7 +59,7 @@ try {
     const order = number('order', o.order, 1, levels.length);
     writeLevels(levels.filter((l) => l.order !== order));
   } else if (command === 'check') {
-    const bad = levels.filter((l) => layoutsOf(l).some((v) => !solve(v.vials, v.capacity, 600)));
+    const bad = levels.filter((l) => layoutsOf(l).some((v) => !solve(v.vials, v.capacity, 600, v)));
     if (bad.length) throw new Error(`Nierozwiązywalne poziomy: ${bad.map((l) => l.order).join(', ')}`);
     writeLevels(levels);
   } else throw new Error('Komendy: add, replace, remove, check');

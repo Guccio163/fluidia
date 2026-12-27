@@ -29,8 +29,8 @@ export function layoutsOf(level: LevelDef): Layout[] {
 export function withLayout(level: LevelDef, track: Track): LevelDef {
   const { easier, harder, ...normal } = level;
   const layout = track < 0 ? easier : track > 0 ? harder : undefined;
-  // Zakryte warstwy zwykłego układu nie mogą zostać przy innym.
-  return layout ? { ...normal, hidden: undefined, ...layout } : normal;
+  // Zakryte warstwy, etykiety i kłódki zwykłego układu nie mogą zostać przy innym.
+  return layout ? { ...normal, hidden: undefined, labels: undefined, locks: undefined, ...layout } : normal;
 }
 
 export const trackFor = (skill: Skill, order: number): Track =>

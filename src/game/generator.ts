@@ -1,7 +1,7 @@
 import { applyMove, createBoard, getMove } from './engine';
 import { winRate } from './player';
 import { pourText, solve, type Solution } from './solver';
-import type { Difficulty, Layout, LevelDef, Track } from './types';
+import type { Difficulty, Layout, LevelDef, Setup, Track } from './types';
 
 export type HiddenMode = 'none' | 'half' | 'all';
 
@@ -12,6 +12,13 @@ export interface LevelSpec {
   capacity: number;
   empty: number;
   hidden: HiddenMode;
+  /** Ile dodatkowych pustych fiolek ma etykietę. */
+  labels?: number;
+  /** Zamknięta fiolka: pusta albo jedna z napełnionych. */
+  lock?: 'empty' | 'full';
+  /** Układ zaczyna się od wzoru o tym numerze zamiast losowego rozdania. */
+  picture?: number;
+  finale?: number;
   seed: string;
 }
 
@@ -32,8 +39,11 @@ export function hashId(text: string): string {
   return (h >>> 0).toString(36);
 }
 
-export function levelId(order: number, capacity: number, vials: string[], hidden?: string[]): string {
-  return `l${order}-${hashId([capacity, ...vials, ...(hidden ?? [])].join('|'))}`;
+export function levelId(order: number, { capacity, vials, hidden, labels, locks }: Setup): string {
+  const parts = [capacity, ...vials, ...(hidden ?? [])];
+  if (labels) parts.push('etykiety', ...labels);
+  if (locks) parts.push('klodki', ...locks);
+  return `l${order}-${hashId(parts.join('|'))}`;
 }
 
 function deal(spec: LevelSpec, rand: () => number): string[] {
@@ -48,6 +58,80 @@ function deal(spec: LevelSpec, rand: () => number): string[] {
   for (let v = 0; v < spec.colors; v++)
     vials.push(units.slice(v * spec.capacity, (v + 1) * spec.capacity).join(''));
   return vials;
+}
+
+/** Kolory w kolejności tęczy, żeby wzory były czytelne. */
+const RAINBOW = 'AFCDHBEGIJKL';
+
+/** Wzór z równą liczbą każdego koloru albo null, gdy nie pasuje do wymiarów. */
+function drawPattern(spec: LevelSpec, rand: () => number): string[] | null {
+  const { colors: n, capacity: c } = spec;
+  const hue = (i: number) => RAINBOW[((i % n) + n) % n];
+  const build = (at: (vial: number, layer: number) => number) =>
+    Array.from({ length: n }, (_, v) => Array.from({ length: c }, (__, k) => hue(at(v, k))).join(''));
+  const shift = Math.floor(rand() * n);
+  // Motyw: ten sam rytm kolorów w każdej fiolce, przesunięty o jeden kolor. Daje schody, fale i zygzaki.
+  const motif = [0];
+  while (motif.length < c) {
+    const next = Math.floor(rand() * Math.min(n, 5));
+    if (next !== motif[motif.length - 1]) motif.push(next);
+  }
+  switch (spec.picture! % 4) {
+    case 0: // pasy: każdy blok fiolek ma te same rzędy kolorów
+      return n % c ? null : build((v, k) => Math.floor(v / c) * c + k + shift);
+    case 1: // szachownica
+      return n % 2 || c % 2 ? null : build((v, k) => v - (v % 2) + ((v + k) % 2) + shift * 2);
+    case 2: // lustro
+      return n % 2 || c % 4 ? null : build((v, k) => v - (v % 2) + ((v + [0, 1, 1, 0][k % 4]) % 2) + shift * 2);
+    default:
+      return build((v, k) => v + motif[k] + shift);
+  }
+}
+
+/** Czysty wzór rozwiązuje się sam, więc zamieniamy w nim kilka warstw. Rysunek nadal widać. */
+function drawPicture(spec: LevelSpec, rand: () => number): string[] | null {
+  const vials = drawPattern(spec, rand)?.map((v) => [...v]);
+  if (!vials) return null;
+  const spot = () => [Math.floor(rand() * vials.length), Math.floor(rand() * spec.capacity)] as const;
+  for (let swaps = 2 + Math.floor(rand() * 4); swaps > 0; swaps--) {
+    const [a, i] = spot();
+    const [b, j] = spot();
+    [vials[a][i], vials[b][j]] = [vials[b][j], vials[a][i]];
+  }
+  return vials.map((v) => v.join(''));
+}
+
+/** Rozdaje kolory i dokłada puste fiolki, etykiety oraz kłódkę. */
+function compose(spec: LevelSpec, rand: () => number): Setup | null {
+  const filled = spec.picture !== undefined ? drawPicture(spec, rand) : deal(spec, rand);
+  if (!filled || filled.some((v) => new Set(v).size === 1)) return null;
+  const letters = filled.map((_, i) => String.fromCharCode(65 + i));
+  const used = spec.picture !== undefined ? [...new Set(filled.join(''))] : letters;
+  const pick = (from: string[]) => from[Math.floor(rand() * from.length)];
+  const vials = [...filled, ...Array<string>(spec.empty).fill('')];
+  const labels = vials.map(() => '');
+  const locks = vials.map(() => '');
+  const add = (label: string, lock: string) => {
+    vials.push('');
+    labels.push(label);
+    locks.push(lock);
+  };
+  for (let i = 0; i < (spec.labels ?? 0); i++) add(pick(used.filter((c) => !labels.includes(c))), '');
+  if (spec.lock === 'empty') add('', pick(used));
+  if (spec.lock === 'full') {
+    const at = Math.floor(rand() * filled.length);
+    const keys = used.filter((c) => !filled[at].includes(c));
+    if (!keys.length) return null;
+    locks[at] = pick(keys);
+  }
+  const hidden = hiddenMask(vials, spec.hidden);
+  return {
+    capacity: spec.capacity,
+    vials,
+    ...(hidden ? { hidden } : {}),
+    ...(spec.labels ? { labels } : {}),
+    ...(spec.lock ? { locks } : {}),
+  };
 }
 
 export function hiddenMask(vials: string[], mode: HiddenMode): string[] | undefined {
@@ -79,10 +163,9 @@ function candidates(specs: LevelSpec[], count: number, rand: () => number): Cand
   const pool: Candidate[] = [];
   for (let tries = 0; pool.length < count && tries < count * 12; tries++) {
     const spec = specs[tries % specs.length];
-    const vials = deal(spec, rand);
-    if (vials.some((v) => new Set(v).size === 1)) continue;
-    const level = describe(spec, [...vials, ...Array<string>(spec.empty).fill('')], 60);
-    if (level) pool.push({ level, spec, rate: winRate(level, rand, 80) });
+    const setup = compose(spec, rand);
+    const level = setup && describe(spec, setup, 60);
+    if (level && !pool.some((c) => c.level.id === level.id)) pool.push({ level, spec, rate: winRate(level, rand, 80) });
   }
   if (!pool.length) throw new Error(`Poziom ${specs[0].order}: brak rozwiązywalnego układu`);
   return pool;
@@ -92,7 +175,7 @@ function candidates(specs: LevelSpec[], count: number, rand: () => number): Cand
 function closest(pool: Candidate[], target: number, rand: () => number, fits = (_: Candidate) => true): Candidate | undefined {
   const best = [...pool].sort((a, b) => distance(a.rate, target) - distance(b.rate, target)).slice(0, 5);
   const exact = best.map(({ spec, level }) => {
-    const final = finalizeLevel(spec, level.vials);
+    const final = finalizeLevel(spec, level);
     return { spec, level: final, rate: winRate(final, rand, 800) };
   });
   return exact.filter(fits).sort((a, b) => distance(a.rate, target) - distance(b.rate, target))[0];
@@ -116,8 +199,8 @@ export function generateTracks(specs: LevelSpec[], count: number): LevelDef {
   const pick = (track: Track, fits: (c: Candidate) => boolean): Layout | undefined => {
     const found = closest(others, targets[track], rand, fits);
     if (!found) return undefined;
-    const { id, capacity, vials, hidden, par } = found.level;
-    return { id, capacity, vials, ...(hidden ? { hidden } : {}), par };
+    const { order: _, difficulty: __, finale: ___, ...layout } = found.level;
+    return layout;
   };
   const easier = pick(-1, (c) => c.rate > normal.rate);
   const harder = pick(1, (c) => c.rate < normal.rate);
@@ -129,14 +212,14 @@ export function generateTracks(specs: LevelSpec[], count: number): LevelDef {
  * dopiero po przelaniu tej nad nią, więc jeden ruch solvera bywa kilkoma ruchami w grze.
  */
 export function playableMoves(
-  level: Pick<LevelDef, 'capacity' | 'vials' | 'hidden'>,
+  level: Setup,
   solution: Solution,
 ): [number, number][] {
   const out: [number, number][] = [];
   let board = createBoard(level);
   let text = level.vials;
   for (const [from, to] of solution.moves) {
-    text = pourText(text, from, to, level.capacity)!;
+    text = pourText(text, from, to, level.capacity, level)!;
     while (board.vials[from].length > text[from].length) {
       const move = getMove(board, from, to);
       if (!move) throw new Error('Rozwiązanie solvera nie zgadza się z silnikiem gry');
@@ -147,36 +230,35 @@ export function playableMoves(
   return out;
 }
 
+type Heading = Pick<LevelSpec, 'order' | 'difficulty' | 'finale'>;
+
 /** Sprawdza układ dokładniejszym solverem i nadaje mu identyfikator oraz par. */
-export function finalizeLevel(
-  spec: Pick<LevelSpec, 'order' | 'difficulty' | 'capacity' | 'hidden'>,
-  vials: string[],
-): LevelDef {
+export function finalizeLevel(spec: Heading, setup: Setup): LevelDef {
+  const { vials, capacity } = setup;
   const counts = new Map<string, number>();
   for (const ch of vials.join('')) counts.set(ch, (counts.get(ch) ?? 0) + 1);
   for (const [color, n] of counts)
-    if (n !== spec.capacity) throw new Error(`Kolor ${color} ma ${n} warstw, a powinien mieć ${spec.capacity}`);
-  if (vials.some((v) => v.length > spec.capacity)) throw new Error('Fiolka jest przepełniona');
-  const level = describe(spec, vials, 600);
+    if (n !== capacity) throw new Error(`Kolor ${color} ma ${n} warstw, a powinien mieć ${capacity}`);
+  if (vials.some((v) => v.length > capacity)) throw new Error('Fiolka jest przepełniona');
+  const level = describe(spec, setup, 600);
   if (!level) throw new Error('Solver nie znalazł rozwiązania tego układu');
   return level;
 }
 
-function describe(
-  spec: Pick<LevelSpec, 'order' | 'difficulty' | 'capacity' | 'hidden'>,
-  vials: string[],
-  beam: number,
-): LevelDef | null {
-  const solution = solve(vials, spec.capacity, beam);
+function describe({ order, difficulty, finale }: Heading, setup: Setup, beam: number): LevelDef | null {
+  const { capacity, vials, hidden, labels, locks } = setup;
+  const solution = solve(vials, capacity, beam, setup);
   if (!solution) return null;
-  const hidden = hiddenMask(vials, spec.hidden);
   return {
-    id: levelId(spec.order, spec.capacity, vials, hidden),
-    order: spec.order,
-    difficulty: spec.difficulty,
-    capacity: spec.capacity,
+    id: levelId(order, setup),
+    order,
+    difficulty,
+    capacity,
     vials,
     ...(hidden ? { hidden } : {}),
-    par: playableMoves({ capacity: spec.capacity, vials, hidden }, solution).length,
+    ...(labels ? { labels } : {}),
+    ...(locks ? { locks } : {}),
+    ...(finale ? { finale } : {}),
+    par: playableMoves(setup, solution).length,
   };
 }

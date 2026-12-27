@@ -1,6 +1,6 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { isComplete } from '../game/engine';
+import { isComplete, isLocked } from '../game/engine';
 import { layoutBoard } from '../game/layout';
 import type { Board as BoardData } from '../game/types';
 import { useStrings } from '../lib/i18n';
@@ -17,14 +17,18 @@ interface Props {
 }
 
 /** Osobny, zapamiętany element: przy każdym ruchu odświeżają się tylko dotknięte fiolki. */
-const Hit = memo(function Hit({ index, count, selected, x, y, w, h, onTap }: {
-  index: number; count: number; selected: boolean; x: number; y: number; w: number; h: number; onTap: (index: number) => void;
+const Hit = memo(function Hit({ index, count, label, lock, selected, x, y, w, h, onTap }: {
+  index: number; count: number; label: number | null; lock: number | null; selected: boolean; x: number; y: number; w: number; h: number; onTap: (index: number) => void;
 }) {
   const t = useStrings();
+  const marks = [
+    label === null ? '' : `, ${t.labelSpoken}: ${t.colors[label]}`,
+    lock === null ? '' : `, ${t.lockSpoken}: ${t.colors[lock]}`,
+  ].join('');
   return (
     <Pressable onPress={() => onTap(index)} accessibilityRole="button"
       accessibilityState={{ selected }}
-      accessibilityLabel={`${t.vial} ${index + 1}, ${count ? `${count} ${t.layers}` : t.empty}`}
+      accessibilityLabel={`${t.vial} ${index + 1}, ${count ? `${count} ${t.layers}` : t.empty}${marks}`}
       testID={`vial-${index}`}
       style={[styles.hit, { left: x - 6, top: y - 16, width: w + 12, height: h + 26 }]} />
   );
@@ -64,6 +68,12 @@ export function Board({ board, selected, pours, shake, symbols, onTap }: Props) 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobKey, layout]);
 
+  /** Kłódka znika dopiero, gdy ciecz dopełni fiolkę z jej kolorem. */
+  const lockAt = (i: number) => {
+    const key = board.locks[i] ?? null;
+    return key !== null && (isLocked(board, i) || pours.some((p) => p.color === key && !p.landed)) ? key : null;
+  };
+
   return (
     <View ref={areaRef} style={styles.area} onLayout={(e) => setArea(e.nativeEvent.layout)}>
       {layout && board.vials.map((cells, i) => {
@@ -74,6 +84,8 @@ export function Board({ board, selected, pours, shake, symbols, onTap }: Props) 
             selected={selected === i}
             complete={isComplete(cells, board.capacity) && (!incoming || incoming.landed)}
             symbols={symbols}
+            label={board.labels[i] ?? null}
+            lock={lockAt(i)}
             shakeKey={shake.index === i ? shake.key : 0}
             job={jobs.get(i) ?? null} />
         );
@@ -81,7 +93,7 @@ export function Board({ board, selected, pours, shake, symbols, onTap }: Props) 
       {layout && board.vials.map((cells, i) => {
         const { x, y } = layout.positions[i];
         return (
-          <Hit key={i} index={i} count={cells.length} selected={selected === i}
+          <Hit key={i} index={i} count={cells.length} label={board.labels[i] ?? null} lock={isLocked(board, i) ? board.locks[i] : null} selected={selected === i}
             x={x} y={y} w={layout.w} h={layout.h} onTap={onTap} />
         );
       })}

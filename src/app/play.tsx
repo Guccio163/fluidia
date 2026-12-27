@@ -36,6 +36,10 @@ export default function Play() {
 function tip(level: LevelDef, moves: number, t: Strings) {
   if (level.order === 1) return moves ? t.tutorial2 : t.tutorial;
   if (level.order === getLevels().find((l) => l.hidden)?.order) return t.hiddenTip;
+  // Nową zasadę przypominamy na trzech pierwszych poziomach, na których się pojawia.
+  const early = (has: (l: LevelDef) => unknown) => has(level) && getLevels().filter(has).slice(0, 3).some((l) => l.order === level.order);
+  if (early((l) => l.locks)) return t.lockTip;
+  if (early((l) => l.labels)) return t.labelTip;
   return '';
 }
 
@@ -67,7 +71,7 @@ function Game({ level, onRetry, onNext }: { level: LevelDef; onRetry: () => void
           title={
             <>
               <Text accessibilityRole="header" style={styles.level}>{t.level} {level.order}</Text>
-              <DifficultyTag difficulty={level.difficulty} />
+              <DifficultyTag level={level} />
             </>
           }
           right={(

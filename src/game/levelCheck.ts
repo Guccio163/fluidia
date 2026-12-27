@@ -12,6 +12,9 @@ function isLayout(l: Layout | undefined, ids: Set<string>): boolean {
   if (!l.vials.every((v) => typeof v === 'string' && v.length <= l.capacity && /^[A-L]*$/.test(v))) return false;
   if (l.hidden && !(Array.isArray(l.hidden) && l.hidden.every((h, j) => typeof h === 'string' && h.length === l.vials[j]?.length)))
     return false;
+  for (const letters of [l.labels, l.locks])
+    if (letters && !(Array.isArray(letters) && letters.length === l.vials.length && letters.every((c) => /^[A-L]?$/.test(c)))) return false;
+  if (l.labels?.some((c, j) => c && l.vials[j])) return false;
   const counts = new Map<string, number>();
   for (const c of l.vials.join('')) counts.set(c, (counts.get(c) ?? 0) + 1);
   return [...counts.values()].every((n) => n === l.capacity);
@@ -23,5 +26,6 @@ export function isLevelList(data: unknown): data is LevelDef[] {
   const ids = new Set<string>();
   return data.every((l: LevelDef, i) =>
     isLayout(l, ids) && l.order === i + 1 && DIFFICULTIES.includes(l.difficulty)
+    && (l.finale === undefined || (Number.isInteger(l.finale) && l.finale >= 1))
     && (l.easier === undefined || isLayout(l.easier, ids)) && (l.harder === undefined || isLayout(l.harder, ids)));
 }

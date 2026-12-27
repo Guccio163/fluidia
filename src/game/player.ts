@@ -1,5 +1,5 @@
 import { moveLimit } from './config';
-import { applyMove, createBoard, getMove, isComplete, isWon } from './engine';
+import { applyMove, createBoard, getMove, isComplete, isPointless, isWon } from './engine';
 import type { LevelDef, Move } from './types';
 
 /**
@@ -25,7 +25,7 @@ export function winRate(level: LevelDef, rand: () => number, tries: number): num
           const move = getMove(board, i, j);
           if (!move || (last?.from === j && last.to === i)) return;
           if (to.length) matching.push(move);
-          else if (move.count < from.length) toEmpty.push(move);
+          else if (!isPointless(board, move)) toEmpty.push(move);
         });
       });
       const options = matching.length && (!toEmpty.length || rand() < 0.85) ? matching : toEmpty;

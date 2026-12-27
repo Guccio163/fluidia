@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { moveLimit } from '../src/game/config';
 import type { Difficulty } from '../src/game/types';
-import { applyMove, createBoard, getMove, hasUsefulMove, isWon } from '../src/game/engine';
+import { addEmptyVial, applyMove, createBoard, getMove, hasUsefulMove, isLocked, isWon } from '../src/game/engine';
 
 const board = (vials: string[], capacity = 4, hidden?: string[]) => createBoard({ vials, capacity, hidden });
 const text = (b: ReturnType<typeof board>) =>
@@ -56,6 +56,31 @@ describe('ukryte warstwy', () => {
   });
   it('wierzch jest zawsze widoczny', () => {
     expect(board(['AB'], 4, ['11']).vials[0].map((c) => c.hidden)).toEqual([true, false]);
+  });
+});
+
+describe('etykiety i kłódki', () => {
+  it('fiolka z etykietą przyjmuje tylko swój kolor', () => {
+    const b = createBoard({ capacity: 4, vials: ['AB', 'BA', ''], labels: ['', '', 'B'] });
+    expect(getMove(b, 0, 2)).toMatchObject({ count: 1 });
+    expect(getMove(b, 1, 2)).toBeNull();
+  });
+  it('przelanie jednokolorowej fiolki pod etykietę ma sens, a z powrotem nie', () => {
+    expect(hasUsefulMove(createBoard({ capacity: 4, vials: ['BB', ''], labels: ['', 'B'] }))).toBe(true);
+    expect(hasUsefulMove(applyMove(createBoard({ capacity: 4, vials: ['BB', ''], labels: ['', 'B'] }), { from: 0, to: 1, count: 2, color: 1 }))).toBe(false);
+  });
+  it('kłódka otwiera się po ukończeniu koloru, a cofnięcie ją zamyka', () => {
+    const b = createBoard({ capacity: 2, vials: ['A', 'BA', 'CB', 'C'], locks: ['', '', 'A', ''] });
+    expect(isLocked(b, 2)).toBe(true);
+    expect([getMove(b, 2, 1), getMove(b, 1, 2)]).toEqual([null, null]);
+    const after = applyMove(b, getMove(b, 1, 0)!);
+    expect(isLocked(after, 2)).toBe(false);
+    expect(getMove(after, 2, 1)).not.toBeNull();
+    expect(isLocked(b, 2)).toBe(true);
+  });
+  it('dodatkowa fiolka jest zwykła', () => {
+    const b = addEmptyVial(createBoard({ capacity: 4, vials: ['AB', ''], labels: ['', 'A'], locks: ['', 'A'] }));
+    expect(getMove(b, 0, 2)).not.toBeNull();
   });
 });
 

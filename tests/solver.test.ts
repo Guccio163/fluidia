@@ -26,7 +26,14 @@ describe('solver', () => {
     expect(generateLevel(spec, 4)).toEqual(generateLevel(spec, 4));
   });
   it('odrzuca zły ręczny układ', () => {
-    const spec = { order: 1, difficulty: 'easy', capacity: 4, hidden: 'none' } as const;
-    expect(() => finalizeLevel(spec, ['AAB', 'B', ''])).toThrow();
+    expect(() => finalizeLevel({ order: 1, difficulty: 'easy' }, { capacity: 4, vials: ['AAB', 'B', ''] })).toThrow();
+  });
+  it('trzyma się etykiet i kłódek tak samo jak silnik', () => {
+    for (const extra of [{ labels: 1, empty: 1 }, { lock: 'empty', empty: 1 }, { lock: 'full', empty: 2, labels: 1 }, { picture: 3, empty: 2 }] as const) {
+      const level = generateLevel({ order: 60, difficulty: 'medium', colors: 6, capacity: 4, hidden: 'none', seed: 'z', ...extra }, 8);
+      let b = createBoard(level);
+      for (const [f, t] of playableMoves(level, solve(level.vials, 4, 600, level)!)) b = applyMove(b, getMove(b, f, t)!);
+      expect(isWon(b)).toBe(true);
+    }
   });
 });

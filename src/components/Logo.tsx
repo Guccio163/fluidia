@@ -13,7 +13,7 @@ export function Logo() {
         {SHOWCASE.map((c, i) => (
           <View key={i} style={{ width: SIZE.w, height: SIZE.h }}>
             <Vial cells={c} capacity={4} size={SIZE} x={0} y={0} selected={i === 2} complete={i === 1}
-              symbols={false} shakeKey={0} job={null} />
+              symbols={false} label={null} lock={null} shakeKey={0} job={null} />
           </View>
         ))}
       </View>
