@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { EXTRA_VIALS_PER_LEVEL, undoLimit } from '../game/config';
 import { addEmptyVial, applyMove, createBoard, getMove, hasUsefulMove, isComplete, isWon, starsFor } from '../game/engine';
 import type { Board, LevelDef, Move, Vial } from '../game/types';
@@ -27,6 +27,15 @@ const fresh = (level: LevelDef): Snapshot => ({
   extras: EXTRA_VIALS_PER_LEVEL,
 });
 
+/** Funkcja, która zawsze widzi aktualny stan, ale sama się nie zmienia, więc nie odświeża przycisków. */
+function useStable<A extends unknown[]>(fn: (...args: A) => void): (...args: A) => void {
+  const latest = useRef(fn);
+  useLayoutEffect(() => {
+    latest.current = fn;
+  });
+  return useCallback((...args: A) => latest.current(...args), []);
+}
+
 export function useGame(level: LevelDef) {
   const [game, setGame] = useState(() => fresh(level));
   const [selected, setSelected] = useState<number | null>(null);
@@ -53,7 +62,7 @@ export function useGame(level: LevelDef) {
   const stars = starsFor(moves, level.par);
   const stuck = useMemo(() => !won && !pours.length && !hasUsefulMove(game.board), [won, pours.length, game.board]);
 
-  const tap = (index: number) => {
+  const tap = useStable((index: number) => {
     if (won) return;
     const { board } = game;
     const busy = pours.some((p) => p.from === index || p.to === index);
@@ -116,26 +125,26 @@ export function useGame(level: LevelDef) {
         playSound('win');
         vibrate('win');
       });
-  };
+  });
 
   const idle = !pours.length && !won;
-  const undo = () => {
+  const undo = useStable(() => {
     if (!idle || !game.history.length || !game.undos) return;
     setSelected(null);
     setGame((g) => ({ ...g, board: g.history[g.history.length - 1], history: g.history.slice(0, -1), undos: g.undos - 1 }));
-  };
-  const addVial = () => {
+  });
+  const addVial = useStable(() => {
     if (!idle || !game.extras) return;
     setSelected(null);
     // Dodatkowa fiolka zostaje także po cofnięciu ruchów.
     setGame((g) => ({ ...g, board: addEmptyVial(g.board), history: g.history.map(addEmptyVial), extras: g.extras - 1 }));
-  };
-  const restart = () => {
+  });
+  const restart = useStable(() => {
     if (pours.length) return;
     setSelected(null);
     setFinished(false);
     setGame(fresh(level));
-  };
+  });
 
   return { ...game, selected, pours, shake, won, finished, moves, stars, stuck, idle, tap, undo, addVial, restart };
 }

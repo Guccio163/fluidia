@@ -1,4 +1,4 @@
-import { useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { isComplete } from '../game/engine';
 import { layoutBoard } from '../game/layout';
@@ -16,8 +16,21 @@ interface Props {
   onTap: (index: number) => void;
 }
 
-export function Board({ board, selected, pours, shake, symbols, onTap }: Props) {
+/** Osobny, zapamiętany element: przy każdym ruchu odświeżają się tylko dotknięte fiolki. */
+const Hit = memo(function Hit({ index, count, selected, x, y, w, h, onTap }: {
+  index: number; count: number; selected: boolean; x: number; y: number; w: number; h: number; onTap: (index: number) => void;
+}) {
   const t = useStrings();
+  return (
+    <Pressable onPress={() => onTap(index)} accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`${t.vial} ${index + 1}, ${count ? `${count} ${t.layers}` : t.empty}`}
+      testID={`vial-${index}`}
+      style={[styles.hit, { left: x - 6, top: y - 16, width: w + 12, height: h + 26 }]} />
+  );
+});
+
+export function Board({ board, selected, pours, shake, symbols, onTap }: Props) {
   const [area, setArea] = useState({ width: 0, height: 0 });
   const areaRef = useRef<ComponentRef<typeof View>>(null);
   // onLayout w przeglądarce czeka na klatkę, więc pierwszy rozmiar mierzymy od razu.
@@ -68,11 +81,8 @@ export function Board({ board, selected, pours, shake, symbols, onTap }: Props) 
       {layout && board.vials.map((cells, i) => {
         const { x, y } = layout.positions[i];
         return (
-          <Pressable key={i} onPress={() => onTap(i)} accessibilityRole="button"
-            accessibilityState={{ selected: selected === i }}
-            accessibilityLabel={`${t.vial} ${i + 1}, ${cells.length ? `${cells.length} ${t.layers}` : t.empty}`}
-            testID={`vial-${i}`}
-            style={[styles.hit, { left: x - 6, top: y - 16, width: layout.w + 12, height: layout.h + 26 }]} />
+          <Hit key={i} index={i} count={cells.length} selected={selected === i}
+            x={x} y={y} w={layout.w} h={layout.h} onTap={onTap} />
         );
       })}
     </View>

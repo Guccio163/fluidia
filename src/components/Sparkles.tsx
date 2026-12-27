@@ -2,6 +2,7 @@ import { useEffect, useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import Svg, { Path } from 'react-native-svg';
+import { webLayer } from '../lib/webLayer';
 
 const STAR = 'M12 0C13 8 16 11 24 12C16 13 13 16 12 24C11 16 8 13 0 12C8 11 11 8 12 0z';
 
@@ -21,7 +22,7 @@ function Spark({ t, angle, dist, size, delay, tint }: {
     };
   });
   return (
-    <Animated.View style={[{ position: 'absolute', width: size, height: size }, style]}>
+    <Animated.View style={[{ position: 'absolute', width: size, height: size }, webLayer, style]}>
       <Svg width={size} height={size} viewBox="0 0 24 24"><Path d={STAR} fill={tint} /></Svg>
     </Animated.View>
   );
@@ -51,7 +52,7 @@ export function Sparkles({ width, height, tint }: { width: number; height: numbe
   }));
   return (
     <View pointerEvents="none" style={StyleSheet.absoluteFill}>
-      <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: width / 2, borderWidth: 3, borderColor: tint }, ring]} />
+      <Animated.View style={[StyleSheet.absoluteFill, { borderRadius: width / 2, borderWidth: 3, borderColor: tint }, webLayer, ring]} />
       {sparks.map(({ x, y, ...s }, i) => (
         <View key={i} style={{ position: 'absolute', left: x - s.size / 2, top: y - s.size / 2 }}><Spark t={t} {...s} /></View>
       ))}

@@ -1,5 +1,5 @@
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Board } from '../../components/Board';
@@ -33,7 +33,7 @@ function tip(level: LevelDef, moves: number, t: Strings) {
   return '';
 }
 
-function Tool({ icon, label, spoken = label, count, disabled, onPress }: {
+const Tool = memo(function Tool({ icon, label, spoken = label, count, disabled, onPress }: {
   icon: IconName; label: string; spoken?: string; count?: number; disabled?: boolean; onPress: () => void;
 }) {
   return (
@@ -45,7 +45,7 @@ function Tool({ icon, label, spoken = label, count, disabled, onPress }: {
       {count !== undefined && <View style={styles.badge}><Text style={styles.badgeText}>{count}</Text></View>}
     </Pressable>
   );
-}
+});
 
 function Game({ level }: { level: LevelDef }) {
   const t = useStrings();

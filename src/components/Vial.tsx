@@ -7,6 +7,7 @@ import Animated, {
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import type { VialSize } from '../game/layout';
 import type { Cell, Vial as VialData } from '../game/types';
+import { webLayer } from '../lib/webLayer';
 import { color, font, HIDDEN, LIQUIDS } from '../theme';
 import { Sparkles } from './Sparkles';
 import { ColorSymbol } from './Symbol';
@@ -75,7 +76,7 @@ function toSegments(cells: readonly Cell[]): Segment[] {
   return out;
 }
 
-function Liquid({ seg, W, H, unit, fill, tilt }: {
+const Liquid = memo(function Liquid({ seg, W, H, unit, fill, tilt }: {
   seg: Segment; W: number; H: number; unit: number;
   fill: SharedValue<number>; tilt: SharedValue<number>;
 }) {
@@ -104,13 +105,12 @@ function Liquid({ seg, W, H, unit, fill, tilt }: {
       <View style={{ height: Math.max(2.5, unit * 0.11), backgroundColor: light }} />
     </Animated.View>
   );
-}
+});
 
-function Mark({ index, cell, unit, W, fill, symbols }: {
-  index: number; cell: Cell; unit: number; W: number; fill: SharedValue<number>; symbols: boolean;
+const Mark = memo(function Mark({ index, cell, unit, W, fill }: {
+  index: number; cell: Cell; unit: number; W: number; fill: SharedValue<number>;
 }) {
   const style = useAnimatedStyle(() => ({ opacity: fill.value >= index + 0.9 ? 1 : 0 }));
-  if (!cell.hidden && !symbols) return null;
   const s = Math.min(unit * 0.6, W * 0.5);
   return (
     <Animated.View style={[styles.mark, { bottom: index * unit, height: unit }, style]}>
@@ -119,7 +119,7 @@ function Mark({ index, cell, unit, W, fill, symbols }: {
         : <ColorSymbol index={cell.color} size={s} />}
     </Animated.View>
   );
-}
+});
 
 const Glass = memo(function Glass({ w, h, capped, tint }: { w: number; h: number; capped: boolean; tint: string }) {
   const r = w / 2 - 1;
@@ -235,7 +235,6 @@ export const Vial = memo(function Vial({ cells, capacity, size, x, y, selected, 
   const stream = useAnimatedStyle(() => ({
     opacity: flow.value > 0.02 ? 1 : 0,
     transform: [{ scaleX: 0.4 + flow.value * 0.6 }],
-    height: Math.max(0, H - fill.value * unit + 14),
   }));
 
   return (
@@ -244,20 +243,22 @@ export const Vial = memo(function Vial({ cells, capacity, size, x, y, selected, 
       style={[
         { position: 'absolute', left: x, top: y, width: w, height: h, zIndex: isSource ? 20 : 1,
           transformOrigin: isSource ? (side === 1 ? '100% 0%' : '0% 0%') : '50% 50%' },
+        webLayer,
         wrapper,
       ]}
     >
       <View style={[styles.back, { borderBottomLeftRadius: w / 2, borderBottomRightRadius: w / 2 }]} />
       {job?.role === 'target' && (
-        <Animated.View style={[styles.stream, { left: w / 2 - 3, backgroundColor: LIQUIDS[job.color][0] }, stream]} />
+        // Strumień sięga dna, a ciecz zasłania jego dolną część, więc wysokość jest stała.
+        <Animated.View style={[styles.stream, { left: w / 2 - 3, height: H + 10, backgroundColor: LIQUIDS[job.color][0] }, stream]} />
       )}
       <View style={[styles.inner, { left: WALL, width: W, height: H, borderBottomLeftRadius: W / 2, borderBottomRightRadius: W / 2 }]}>
         {/* Górne warstwy rysujemy najpierw, niższe przykrywają je od swojej powierzchni w dół. */}
         {[...segments].reverse().map((seg) => (
           <Liquid key={`${seg.top}-${seg.color}-${seg.hidden}`} seg={seg} W={W} H={H} unit={unit} fill={fill} tilt={tilt} />
         ))}
-        {shown.map((cell, i) => (
-          <Mark key={i} index={i} cell={cell} unit={unit} W={W} fill={fill} symbols={symbols} />
+        {shown.map((cell, i) => (cell.hidden || symbols) && (
+          <Mark key={i} index={i} cell={cell} unit={unit} W={W} fill={fill} />
         ))}
       </View>
       <Glass w={w} h={h} capped={complete} tint={cells[0] ? LIQUIDS[cells[0].color][1] : '#fff'} />
