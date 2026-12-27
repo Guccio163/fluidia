@@ -35,7 +35,7 @@ async function ageLastWrite(uid: string) {
   expect(res.ok).toBe(true);
 }
 const denied = (p: Promise<unknown>) => expect(p).rejects.toMatchObject({ code: 'permission-denied' });
-const some: Progress = { unlocked: 4, results: { 'l1-aa': { stars: 3, moves: 5 }, 'l3-cc': { stars: 1, moves: 50 } } };
+const some: Progress = { unlocked: 4 };
 const good = () => ({ unlocked: 2, results: 'l1-aa:3:5;', updatedAt: serverTimestamp() });
 
 describe('synchronizacja', () => {
@@ -45,10 +45,17 @@ describe('synchronizacja', () => {
     // Drugie urządzenie, jeszcze puste: pobiera postęp i niczego nie zapisuje.
     expect(await syncProgress(db, uid, emptyProgress)).toEqual({ merged: some, wrote: false });
     await ageLastWrite(uid);
-    const better: Progress = { unlocked: 2, results: { 'l3-cc': { stars: 2, moves: 40 } } };
-    const { merged, wrote } = await syncProgress(db, uid, better);
+    const { merged, wrote } = await syncProgress(db, uid, { unlocked: 6 });
     expect(wrote).toBe(true);
-    expect(merged).toEqual({ unlocked: 4, results: { ...some.results, 'l3-cc': { stars: 2, moves: 40 } } });
+    expect(merged).toEqual({ unlocked: 6 });
+    expect((await getDoc(doc(db, 'users', uid))).data()?.unlocked).toBe(6);
+  });
+  it('zapisuje na koncie z pierwszej wersji gry i nie rusza jego starych wyników', async () => {
+    const { db, uid } = await player();
+    await setDoc(doc(db, 'users', uid), good());
+    await ageLastWrite(uid);
+    await syncProgress(db, uid, { unlocked: 9 });
+    expect((await getDoc(doc(db, 'users', uid))).data()).toMatchObject({ unlocked: 9, results: 'l1-aa:3:5;' });
   });
   it('usuwa postęp', async () => {
     const { db, uid } = await player();

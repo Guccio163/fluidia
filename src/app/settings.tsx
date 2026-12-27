@@ -4,7 +4,7 @@ import { Platform, Pressable, ScrollView, StyleSheet, Switch, Text, View } from 
 import { Button, Header, RoundButton, Screen } from '../components/ui';
 import { useStrings } from '../lib/i18n';
 import { accountEmail, deleteAccount, logOut } from '../state/account';
-import { setActive, setSettings, TESTER, useStore, type Settings } from '../state/store';
+import { setActive, setSettings, GUEST, useStore, type Settings } from '../state/store';
 import { color, font } from '../theme';
 
 // react-native-web ma osobną właściwość na kolor włączonego przełącznika.
@@ -24,7 +24,7 @@ export default function SettingsScreen() {
   const leave = async () => {
     if (busy) return;
     setBusy(true);
-    await (active === TESTER ? setActive(null) : logOut());
+    await (active === GUEST ? setActive(null) : logOut());
     toStart();
   };
   const remove = async () => {
@@ -51,7 +51,7 @@ export default function SettingsScreen() {
     </View>
   );
   const languages: [Settings['language'], string][] = [['auto', t.auto], ['pl', 'Polski'], ['en', 'English']];
-  const back = () => (router.canGoBack() ? router.back() : router.replace('/levels'));
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
   return (
     <Screen>
       <Header title={t.settings} left={<RoundButton icon="back" label={t.back} onPress={back} />} />
@@ -73,7 +73,7 @@ export default function SettingsScreen() {
             })}
           </View>
         </View>
-        {active !== TESTER && (
+        {active !== GUEST && (
           <View style={styles.row}>
             <View style={{ flex: 1 }}>
               <Text style={styles.label}>{t.account}</Text>
@@ -93,8 +93,8 @@ export default function SettingsScreen() {
           </View>
         ) : (
           <View style={{ marginTop: 20, gap: 12 }}>
-            <Button kind="secondary" label={active === TESTER ? t.signOut : t.logOut} onPress={leave} />
-            {active !== TESTER && (
+            <Button kind="secondary" label={active === GUEST ? t.signOut : t.logOut} onPress={leave} />
+            {active !== GUEST && (
               <Text accessibilityRole="button" onPress={() => setAsking(true)} style={styles.delete}>{t.deleteAccount}</Text>
             )}
           </View>

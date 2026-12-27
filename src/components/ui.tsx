@@ -12,7 +12,6 @@ const ICONS = {
   restart: 'M19 12a7 7 0 1 1-2.200-5.100M19 3v5h-5',
   vial: 'M7 3h8M8.500 3v13.500a2.500 2.500 0 0 0 5 0V3M18.500 9v6M15.500 12h6',
   gear: 'M4 7h10M18 7h2M4 17h2M10 17h10M14 7a2 2 0 1 0 4 0a2 2 0 1 0-4 0M6 17a2 2 0 1 0 4 0a2 2 0 1 0-4 0',
-  lock: 'M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3',
   next: 'M5 12h13M13 6l6 6l-6 6',
 };
 export type IconName = keyof typeof ICONS;
@@ -21,15 +20,6 @@ export function Icon({ name, size = 24, tint = color.text }: { name: IconName; s
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       <Path d={ICONS[name]} stroke={tint} strokeWidth={2.3} fill="none" strokeLinecap="round" strokeLinejoin="round" />
-    </Svg>
-  );
-}
-
-export function Star({ size, on }: { size: number; on: boolean }) {
-  return (
-    <Svg width={size} height={size} viewBox="0 0 24 24">
-      <Path d="M12 2.500l2.900 6l6.600 .9l-4.800 4.600l1.200 6.500l-5.900-3.200l-5.900 3.200l1.200-6.500L2.500 9.400l6.600-.9z"
-        fill={on ? color.accent : '#3B3170'} stroke={on ? '#FFE3A0' : '#51468C'} strokeWidth={1} strokeLinejoin="round" />
     </Svg>
   );
 }

@@ -4,7 +4,7 @@ import { deleteProgress, syncProgress } from '../lib/cloud';
 import { auth, db } from '../lib/firebase';
 import { confirmIdentity, signInWithGoogle, signOutOfGoogle } from '../lib/google';
 import { mergeProgress, sameProgress } from '../game/progress';
-import { enterAccount, forgetProfile, getState, progressOf, setActive, setProgress, subscribe, TESTER } from './store';
+import { enterAccount, forgetProfile, getState, progressOf, setActive, setProgress, subscribe, GUEST } from './store';
 import { waitBeforeSync, type SyncClock } from './syncSchedule';
 
 const freshClock = (): SyncClock => ({ lastWrite: 0, failures: 0, lastFailure: 0 });
@@ -16,7 +16,7 @@ let synced: { uid: string; progress: ReturnType<typeof progressOf> } | null = nu
 
 const accountId = () => {
   const { active } = getState();
-  return active && active !== TESTER && auth.currentUser?.uid === active ? active : null;
+  return active && active !== GUEST && auth.currentUser?.uid === active ? active : null;
 };
 
 const isDirty = (uid: string) => synced?.uid !== uid || !sameProgress(synced.progress, progressOf(uid));
@@ -67,7 +67,7 @@ export function startAccount(): () => void {
     const { active } = getState();
     if (!user) {
       // Sesja wygasła albo konto usunięto gdzie indziej. Postęp zostaje na urządzeniu.
-      if (active && active !== TESTER) setActive(null);
+      if (active && active !== GUEST) setActive(null);
       return;
     }
     if (active === user.uid && !started) {

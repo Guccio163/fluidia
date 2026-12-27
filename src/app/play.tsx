@@ -1,30 +1,28 @@
-import { Redirect, router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import { memo, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
-import { Board } from '../../components/Board';
-import { Confetti } from '../../components/Confetti';
-import { Button, Header, Icon, RoundButton, Screen, Star, type IconName } from '../../components/ui';
-import type { LevelDef } from '../../game/types';
-import { useStrings, type Strings } from '../../lib/i18n';
-import { getLevels, useLevels } from '../../state/levels';
-import { useProgress, useStore } from '../../state/store';
-import { useGame } from '../../state/useGame';
-import { color, font } from '../../theme';
+import { Board } from '../components/Board';
+import { DifficultyTag } from '../components/DifficultyTag';
+import { Confetti } from '../components/Confetti';
+import { Button, Header, Icon, RoundButton, Screen, type IconName } from '../components/ui';
+import type { LevelDef } from '../game/types';
+import { useStrings, type Strings } from '../lib/i18n';
+import { getLevels, useLevels } from '../state/levels';
+import { useProgress, useStore } from '../state/store';
+import { useGame } from '../state/useGame';
+import { color, font } from '../theme';
 
 export default function Play() {
-  const { order } = useLocalSearchParams<{ order: string }>();
   const active = useStore((s) => s.active);
-  if (!active) return <Redirect href="/" />;
-  return <Entry key={order} order={Number(order)} />;
-}
-
-function Entry({ order }: { order: number }) {
-  // Poziom zapamiętujemy na czas gry, żeby pobranie nowych poziomów nie zmieniło go w trakcie.
-  const [level] = useState(() => getLevels().find((l) => l.order === order));
   const { unlocked } = useProgress();
-  if (!level || level.order > unlocked) return <Redirect href="/levels" />;
-  return <Game level={level} />;
+  const levels = useLevels();
+  // Poziom zapamiętujemy na czas gry. Nie zmieni go zapis wygranej ani pobranie nowych poziomów.
+  const [level, setLevel] = useState(() => levels.find((l) => l.order === unlocked));
+  if (!active) return <Redirect href="/" />;
+  if (!level) return <Redirect href="/home" />;
+  const following = levels.find((l) => l.order === level.order + 1);
+  return <Game key={level.id} level={level} onNext={following && (() => setLevel(following))} />;
 }
 
 function tip(level: LevelDef, moves: number, t: Strings) {
@@ -47,30 +45,29 @@ const Tool = memo(function Tool({ icon, label, spoken = label, count, disabled, 
   );
 });
 
-function Game({ level }: { level: LevelDef }) {
+function Game({ level, onNext }: { level: LevelDef; onNext?: () => void }) {
   const t = useStrings();
   const symbols = useStore((s) => s.settings.symbols);
   const g = useGame(level);
-  const special = level.difficulty === 'hard' ? t.hard : level.difficulty === 'expert' ? t.expert : null;
-  const hasNext = level.order < useLevels().length;
-  const exit = () => (router.canGoBack() ? router.back() : router.replace('/levels'));
+  const exit = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   return (
     <View style={{ flex: 1 }}>
       <Screen>
         <Header
-          left={<RoundButton icon="back" label={t.levels} onPress={exit} />}
+          left={<RoundButton icon="back" label={t.back} onPress={exit} />}
           title={
             <>
               <Text accessibilityRole="header" style={styles.level}>{t.level} {level.order}</Text>
-              {special && (
-                <View style={[styles.tag, { backgroundColor: level.difficulty === 'hard' ? color.hard : color.expert }]}>
-                  <Text style={styles.tagText}>{special}</Text>
-                </View>
-              )}
+              <DifficultyTag difficulty={level.difficulty} />
             </>
           }
-          right={<View style={styles.moves}><Text style={styles.movesValue}>{g.moves}</Text><Text style={styles.movesLabel}>{t.moves}</Text></View>}
+          right={(
+            <View accessible accessibilityLabel={`${t.movesLeft}: ${g.movesLeft}`} style={styles.moves}>
+              <Text style={[styles.movesValue, g.movesLeft <= 3 && { color: color.expert }]}>{g.movesLeft}</Text>
+              <Text style={styles.movesLabel}>{t.moves}</Text>
+            </View>
+          )}
         />
         <View style={{ zIndex: 40 }}>
           <Text style={styles.tip}>{tip(level, g.moves, t)}</Text>
@@ -94,21 +91,24 @@ function Game({ level }: { level: LevelDef }) {
         <View style={styles.overlay} accessibilityViewIsModal>
           <Animated.View entering={ZoomIn.duration(280)} style={styles.panel}>
             <Text accessibilityRole="header" style={styles.won}>{t.won}</Text>
-            <View style={styles.wonStars} accessibilityLabel={`${g.stars}/3`}>
-              {[1, 2, 3].map((n) => (
-                <Animated.View key={n} entering={ZoomIn.delay(150 + n * 170).springify().damping(9)}
-                  style={{ marginTop: n === 2 ? 0 : 14 }}>
-                  <Star size={n === 2 ? 82 : 66} on={g.stars >= n} />
-                </Animated.View>
-              ))}
-            </View>
-            <Text style={styles.summary}>{t.moves}: {g.moves}</Text>
-            {hasNext
-              ? <Button label={t.next} style={{ alignSelf: 'stretch' }} onPress={() => router.replace(`/play/${level.order + 1}`)} />
+            <Text style={styles.summary}>{t.level} {level.order} {t.completed}</Text>
+            {onNext
+              ? <Button label={t.next} style={styles.wide} onPress={onNext} />
               : <Text style={styles.stuckText}>{t.allDone}</Text>}
-            <Button kind="secondary" label={t.again} style={{ alignSelf: 'stretch' }} onPress={g.restart} />
+            <Button kind="secondary" label={t.menu} style={styles.wide} onPress={exit} />
           </Animated.View>
           <Confetti />
+        </View>
+      )}
+      {g.lost && (
+        <View style={styles.overlay} accessibilityViewIsModal>
+          <Animated.View entering={ZoomIn.duration(280)} style={styles.panel}>
+            <Text accessibilityRole="header" style={styles.lost}>{t.lost}</Text>
+            <Text style={styles.stuckText}>{t.lostText}</Text>
+            <Button label={t.tryAgain} style={styles.wide} onPress={g.restart} />
+            {g.undos > 0 && <Button kind="secondary" label={`${t.undoMove} (${g.undos})`} style={styles.wide} onPress={g.undo} />}
+            <Button kind="secondary" label={t.menu} style={styles.wide} onPress={exit} />
+          </Animated.View>
         </View>
       )}
     </View>
@@ -117,8 +117,6 @@ function Game({ level }: { level: LevelDef }) {
 
 const styles = StyleSheet.create({
   level: { fontFamily: font.heavy, fontSize: 24, lineHeight: 31, color: color.text },
-  tag: { borderRadius: 9, paddingHorizontal: 10, marginTop: 1 },
-  tagText: { fontFamily: font.bold, fontSize: 14, lineHeight: 21, color: '#26060F' },
   moves: { width: 52, alignItems: 'center' },
   movesValue: { fontFamily: font.heavy, fontSize: 23, lineHeight: 27, color: color.text, fontVariant: ['tabular-nums'] },
   movesLabel: { fontFamily: font.regular, fontSize: 13, lineHeight: 17, color: color.muted },
@@ -135,6 +133,7 @@ const styles = StyleSheet.create({
   overlay: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(8,6,24,0.74)', alignItems: 'center', justifyContent: 'center', padding: 24 },
   panel: { width: '100%', maxWidth: 360, backgroundColor: color.panel, borderRadius: 28, padding: 24, gap: 12, alignItems: 'center', borderWidth: 2, borderColor: color.panelEdge },
   won: { fontFamily: font.heavy, fontSize: 38, lineHeight: 48, color: color.text },
-  wonStars: { flexDirection: 'row', alignItems: 'flex-start' },
+  lost: { fontFamily: font.heavy, fontSize: 30, lineHeight: 40, color: color.text, textAlign: 'center' },
+  wide: { alignSelf: 'stretch' },
   summary: { fontFamily: font.bold, fontSize: 18, color: color.muted },
 });

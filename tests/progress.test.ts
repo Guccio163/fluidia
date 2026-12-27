@@ -1,28 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import levels from '../levels/levels.json';
 import { isLevelList } from '../src/game/levelCheck';
-import { decodeResults, encodeResults, mergeProgress, sameProgress, type Progress } from '../src/game/progress';
+import { mergeProgress, sameProgress } from '../src/game/progress';
 import { BATCH_MS, waitBeforeSync } from '../src/state/syncSchedule';
 
-const a: Progress = { unlocked: 5, results: { 'l1-aa': { stars: 3, moves: 9 }, 'l2-bb': { stars: 1, moves: 30 } } };
-const b: Progress = { unlocked: 3, results: { 'l2-bb': { stars: 2, moves: 20 }, 'l3-cc': { stars: 1, moves: 7 } } };
-
 describe('postęp', () => {
-  it('łączy najlepsze wyniki, niezależnie od kolejności', () => {
-    const m = mergeProgress(a, b);
-    expect(m.unlocked).toBe(5);
-    expect(m.results['l2-bb']).toEqual({ stars: 2, moves: 20 });
-    expect(Object.keys(m.results)).toHaveLength(3);
-    expect(sameProgress(m, mergeProgress(b, a))).toBe(true);
-  });
-  it('zapis i odczyt dają to samo', () => {
-    expect(decodeResults(encodeResults(a.results))).toEqual(a.results);
-    expect(decodeResults('')).toEqual({});
-  });
-  it('ukończona cała gra mieści się w limicie reguł bazy', () => {
-    const all = Object.fromEntries(levels.map((l) => [l.id, { stars: 3 as const, moves: 99999 }]));
-    expect(encodeResults(all).length).toBeLessThan(100_000 / 10);
-    for (const l of levels) expect(l.id).toMatch(/^[a-z0-9-]{1,24}$/);
+  it('nigdy się nie cofa, niezależnie od kolejności łączenia', () => {
+    expect(mergeProgress({ unlocked: 5 }, { unlocked: 3 })).toEqual({ unlocked: 5 });
+    expect(mergeProgress({ unlocked: 3 }, { unlocked: 5 })).toEqual({ unlocked: 5 });
+    expect(sameProgress({ unlocked: 3 }, { unlocked: 5 })).toBe(false);
   });
 });
 

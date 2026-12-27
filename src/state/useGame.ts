@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { EXTRA_VIALS_PER_LEVEL, undoLimit } from '../game/config';
-import { addEmptyVial, applyMove, createBoard, getMove, hasUsefulMove, isComplete, isWon, starsFor } from '../game/engine';
+import { EXTRA_VIALS_PER_LEVEL, moveLimit, undoLimit } from '../game/config';
+import { addEmptyVial, applyMove, createBoard, getMove, hasUsefulMove, isComplete, isWon } from '../game/engine';
 import type { Board, LevelDef, Move, Vial } from '../game/types';
 import { MOVE_MS, pourMs, RETURN_MS } from '../components/Vial';
 import { playSound, vibrate } from '../lib/feedback';
-import { saveResult } from './store';
+import { completeLevel } from './store';
 
 export interface ActivePour extends Move {
   id: number;
@@ -59,11 +59,12 @@ export function useGame(level: LevelDef) {
 
   const won = isWon(game.board);
   const moves = game.history.length;
-  const stars = starsFor(moves, level.par);
-  const stuck = useMemo(() => !won && !pours.length && !hasUsefulMove(game.board), [won, pours.length, game.board]);
+  const movesLeft = moveLimit(level) - moves;
+  const outOfMoves = !won && movesLeft <= 0;
+  const stuck = useMemo(() => !won && !pours.length && !outOfMoves && !hasUsefulMove(game.board), [won, outOfMoves, pours.length, game.board]);
 
   const tap = useStable((index: number) => {
-    if (won) return;
+    if (won || outOfMoves) return;
     const { board } = game;
     const busy = pours.some((p) => p.from === index || p.to === index);
     const refuse = (i: number) => {
@@ -103,10 +104,7 @@ export function useGame(level: LevelDef) {
     setGame((g) => ({ ...g, board: after, history: [...g.history, board] }));
     setSelected(null);
     setPours((p) => [...p, { ...move, id, landed: false, before: board.vials[move.from] }]);
-    if (wins) {
-      const count = moves + 1;
-      saveResult(level.id, level.order, { stars: starsFor(count, level.par), moves: count });
-    }
+    if (wins) completeLevel(level.order);
     later(MOVE_MS - 40, () => {
       playSound('pour');
       vibrate('pour');
@@ -146,5 +144,8 @@ export function useGame(level: LevelDef) {
     setGame(fresh(level));
   });
 
-  return { ...game, selected, pours, shake, won, finished, moves, stars, stuck, idle, tap, undo, addVial, restart };
+  return { ...game, selected, pours, shake, won, finished, moves, movesLeft, stuck,
+    /** Panel przegranej pokazujemy dopiero, gdy skończy się ostatnie przelewanie. */
+    lost: outOfMoves && !pours.length,
+    idle, tap, undo, addVial, restart };
 }

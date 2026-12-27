@@ -10,8 +10,8 @@ const DATE = '27.12.2026';
 const POLICY: Record<'pl' | 'en', [title: string, text: string][]> = {
   pl: [
     ['Kto odpowiada za dane', 'Fluidia to gra niezależnego twórcy. Kontakt w sprawie danych znajdziesz na dole tej strony.'],
-    ['Co zapisujemy', 'Gdy logujesz się przez Google, usługa Firebase (Google) zapisuje identyfikator konta, adres e-mail, nazwę i adres zdjęcia profilowego oraz daty logowania. W bazie gry zapisujemy odblokowany poziom, najlepsze wyniki i datę ostatniego zapisu. Nie dostajemy Twojego hasła do Google.'],
-    ['Co zostaje na urządzeniu', 'Postęp, ustawienia i pobrane poziomy są zapisane na Twoim urządzeniu. W trybie testera nic nie trafia do naszej bazy.'],
+    ['Co zapisujemy', 'Gdy logujesz się przez Google, usługa Firebase (Google) zapisuje identyfikator konta, adres e-mail, nazwę i adres zdjęcia profilowego oraz daty logowania. W bazie gry zapisujemy numer poziomu i datę ostatniego zapisu. Nie dostajemy Twojego hasła do Google.'],
+    ['Co zostaje na urządzeniu', 'Postęp, ustawienia i pobrane poziomy są zapisane na Twoim urządzeniu. Gdy grasz jako gość, nic nie trafia do naszej bazy.'],
     ['Po co', 'Dane służą tylko do logowania i przenoszenia postępu między urządzeniami. Nie ma reklam ani narzędzi analitycznych i nie sprzedajemy danych.'],
     ['Kto jeszcze przetwarza dane', 'Google (Firebase) obsługuje logowanie i bazę danych. GitHub udostępnia stronę gry i pliki z poziomami, więc może zapisać Twój adres IP. Firmy te mogą przetwarzać dane poza Europejskim Obszarem Gospodarczym, zgodnie ze swoimi zasadami.'],
     ['Jak długo', 'Dane konta trzymamy, dopóki go nie usuniesz. Zrobisz to w grze: Ustawienia, Usuń konto. Usuwa to konto w grze i postęp, a nie Twoje konto Google.'],
@@ -19,8 +19,8 @@ const POLICY: Record<'pl' | 'en', [title: string, text: string][]> = {
   ],
   en: [
     ['Who is responsible', 'Fluidia is made by an independent developer. You will find the contact for data questions at the bottom of this page.'],
-    ['What we store', 'When you sign in with Google, the Firebase service (Google) stores your account ID, email address, name, profile picture address and sign-in dates. The game database stores your unlocked level, best results and the date of the last save. We never receive your Google password.'],
-    ['What stays on your device', 'Progress, settings and downloaded levels are saved on your device. In tester mode nothing is sent to our database.'],
+    ['What we store', 'When you sign in with Google, the Firebase service (Google) stores your account ID, email address, name, profile picture address and sign-in dates. The game database stores your level number and the date of the last save. We never receive your Google password.'],
+    ['What stays on your device', 'Progress, settings and downloaded levels are saved on your device. When you play as a guest, nothing is sent to our database.'],
     ['Why', 'The data is used only to sign you in and carry your progress between devices. There are no ads or analytics tools, and we do not sell data.'],
     ['Who else processes data', 'Google (Firebase) provides sign-in and the database. GitHub hosts the game page and level files, so it may log your IP address. These companies may process data outside the European Economic Area under their own terms.'],
     ['How long', 'We keep account data until you delete the account. You can do it in the game: Settings, Delete account. This removes your game account and progress, not your Google account.'],

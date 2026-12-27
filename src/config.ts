@@ -17,8 +17,8 @@ export const GOOGLE_WEB_CLIENT_ID = '754147398349-msgvhlnfpdg1d83puspevg28fdvhp7
 /** Adres lokalnego emulatora Firebase, tylko do testów (np. "localhost"). */
 export const EMULATOR_HOST = process.env.EXPO_PUBLIC_FIREBASE_EMULATOR ?? '';
 
-/** Tymczasowe wejście bez konta. Ustaw false, żeby je wyłączyć. */
-export const TESTER_ENABLED = true;
+/** Bez konta można grać tylko w przeglądarce. Aplikacja na telefon wymaga logowania. */
+export const GUEST_ENABLED = Platform.OS === 'web';
 
 export const SITE_URL = 'https://guccio163.github.io/fluidia';
 export const RELEASES_URL = 'https://github.com/Guccio163/fluidia/releases';

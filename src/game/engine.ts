@@ -1,4 +1,3 @@
-import { THREE_STARS_RATIO, TWO_STARS_RATIO } from './config';
 import type { Board, Cell, LevelDef, Move, Vial } from './types';
 
 export function createBoard(level: Pick<LevelDef, 'capacity' | 'vials' | 'hidden'>): Board {
@@ -79,10 +78,4 @@ export function hasUsefulMove(board: Board): boolean {
       return move !== null && !(dst.length === 0 && move.count === src.length);
     }),
   );
-}
-
-export function starsFor(moves: number, par: number): 1 | 2 | 3 {
-  if (moves <= Math.ceil(par * THREE_STARS_RATIO)) return 3;
-  if (moves <= Math.ceil(par * TWO_STARS_RATIO)) return 2;
-  return 1;
 }

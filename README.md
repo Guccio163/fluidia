@@ -32,7 +32,7 @@ https://guccio163.github.io/fluidia/. Każdy push na `main` uruchamia testy i pu
 
 ## Konta i baza
 
-- `src/config.ts`: konfiguracja Firebase i włącznik trybu testera
+- `src/config.ts`: konfiguracja Firebase i tryb gościa (tylko w przeglądarce)
 - `src/state/account.ts`: logowanie i synchronizacja
 - `firestore.rules`: reguły bazy. Po zmianie uruchom testy, a potem wklej je w konsoli Firebase
 
@@ -40,7 +40,7 @@ Gra czyta bazę raz przy starcie, a wyniki wysyła zbiorczo: co 3 minuty albo pr
 
 ## Gdzie co jest
 
-- `src/game/config.ts`: limity pomocy i progi gwiazdek
+- `src/game/config.ts`: limity pomocy i zapas ruchów
 - `src/game/curve.ts`: krzywa trudności (kolory, wysokość fiolek, ukryte warstwy)
 - `src/game/engine.ts`: zasady gry
 - `src/game/solver.ts`, `src/game/generator.ts`: solver i generator poziomów

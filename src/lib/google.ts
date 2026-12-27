@@ -2,12 +2,14 @@ import {
   GoogleAuthProvider, reauthenticateWithCredential, signInWithCredential, type User,
 } from 'firebase/auth';
 import { GoogleOneTapSignIn, isErrorWithCode, isSuccessResponse, statusCodes } from 'react-native-nitro-google-signin';
-import { GOOGLE_WEB_CLIENT_ID } from '../config';
+import { EMULATOR_HOST, GOOGLE_WEB_CLIENT_ID } from '../config';
 import { auth } from './firebase';
 
 let configured = false;
 
 async function askForCredential() {
+  // Zmyślone konto, które przyjmuje tylko lokalny emulator Firebase.
+  if (EMULATOR_HOST) return GoogleAuthProvider.credential('{"sub":"test","email":"gracz@example.com","email_verified":true}');
   if (!configured) {
     GoogleOneTapSignIn.configure({ webClientId: GOOGLE_WEB_CLIENT_ID });
     configured = true;

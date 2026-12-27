@@ -1,3 +1,5 @@
+import type { Difficulty, LevelDef } from './types';
+
 /** Wszystkie limity w jednym miejscu, żeby później łatwo podpiąć pod nie np. reklamy. */
 export const EXTRA_VIALS_PER_LEVEL = 1;
 
@@ -7,6 +9,14 @@ export function undoLimit(capacity: number): number {
   return 5;
 }
 
-/** Ile ruchów ponad rozwiązanie solvera wolno zrobić na 3 i 2 gwiazdki. */
-export const THREE_STARS_RATIO = 1.15;
-export const TWO_STARS_RATIO = 1.5;
+/** O ile więcej ruchów niż solver może zrobić gracz, żeby zaliczyć poziom. Im trudniej, tym mniejszy zapas. */
+const MARGIN: Record<Difficulty, number> = { easy: 0.6, medium: 0.45, hard: 0.35, expert: 0.3 };
+/** Zakrytych warstw nie da się przewidzieć, więc dają dodatkowy zapas. */
+const HIDDEN_MARGIN = 0.2;
+const MIN_EXTRA_MOVES = 3;
+
+/** Najwięcej ruchów, w których trzeba ukończyć poziom. */
+export function moveLimit(level: Pick<LevelDef, 'par' | 'difficulty' | 'hidden'>): number {
+  const margin = MARGIN[level.difficulty] + (level.hidden?.some((h) => h.includes('1')) ? HIDDEN_MARGIN : 0);
+  return level.par + Math.max(MIN_EXTRA_MOVES, Math.ceil(level.par * margin - 1e-9));
+}

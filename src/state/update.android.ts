@@ -35,8 +35,14 @@ const isDownloaded = (r: Release) => {
   return file.exists && file.size === r.size;
 };
 
+/** Wydanie wycofano, więc nie blokujemy już gry. */
+function withdraw() {
+  if (state.release && state.step !== 'downloading') set({ release: null, step: 'idle', progress: 0 });
+}
+
 function offer(release: Release) {
-  if (!isNewer(release, installed) || state.step === 'downloading') return;
+  if (state.step === 'downloading') return;
+  if (!isNewer(release, installed)) return withdraw();
   if (state.release?.versionCode === release.versionCode) return;
   set({ release, step: isDownloaded(release) ? 'ready' : 'idle', progress: 0 });
 }
@@ -54,8 +60,11 @@ async function check() {
   lastCheck = Date.now();
   try {
     const response = await fetch(`${SITE_URL}/app/version.json`, { cache: 'no-store' });
-    // Dopóki nie wydaliśmy żadnej nowej wersji, tego pliku nie ma.
-    if (response.status === 404) return;
+    // Pliku nie ma, dopóki nie wydaliśmy nowej wersji albo gdy ją wycofaliśmy.
+    if (response.status === 404) {
+      await AsyncStorage.removeItem(KEY);
+      return withdraw();
+    }
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const release: unknown = await response.json();
     if (!isRelease(release)) throw new Error('Zły opis wersji');

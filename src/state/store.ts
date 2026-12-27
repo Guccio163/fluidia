@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useSyncExternalStore } from 'react';
-import { emptyProgress, mergeProgress, mergeResult, type Progress, type Result } from '../game/progress';
+import { GUEST_ENABLED } from '../config';
+import { emptyProgress, mergeProgress, type Progress } from '../game/progress';
 
 export interface Settings {
   sound: boolean;
@@ -9,11 +10,12 @@ export interface Settings {
   language: 'auto' | 'pl' | 'en';
 }
 
-export const TESTER = 'tester';
+/** Gra bez konta. Nazwa klucza zostaje z pierwszych wersji, żeby nie zgubić zapisanego postępu. */
+export const GUEST = 'tester';
 
 export interface State {
   ready: boolean;
-  /** Kto teraz gra: identyfikator konta, TESTER albo null na ekranie startowym. */
+  /** Kto teraz gra: identyfikator konta, GUEST albo null na ekranie startowym. */
   active: string | null;
   /** Postęp osobno dla każdego konta na tym urządzeniu. */
   profiles: Record<string, Progress>;
@@ -43,6 +45,8 @@ export async function loadStore() {
   try {
     const raw = await AsyncStorage.getItem(KEY);
     const saved = raw ? (JSON.parse(raw) as Partial<State>) : await migrate();
+    // W aplikacji na telefon trzeba się zalogować. Postęp bez konta czeka i przejdzie na nie po logowaniu.
+    if (saved.active === GUEST && !GUEST_ENABLED) saved.active = null;
     set({ ...saved, settings: { ...state.settings, ...saved.settings }, ready: true }, false);
   } catch (e) {
     console.warn('Odczyt postępu nie powiódł się', e);
@@ -50,14 +54,14 @@ export async function loadStore() {
   }
 }
 
-/** Pierwsza wersja APK zapisywała postęp testera w innym układzie. */
+/** Pierwsza wersja APK zapisywała postęp bez konta w innym układzie. */
 async function migrate(): Promise<Partial<State>> {
   const raw = await AsyncStorage.getItem(OLD_KEY);
   if (!raw) return {};
   const old = JSON.parse(raw) as Partial<Progress> & { tester?: boolean; settings?: Settings };
   return {
-    active: old.tester ? TESTER : null,
-    profiles: { [TESTER]: { unlocked: old.unlocked ?? 1, results: old.results ?? {} } },
+    active: old.tester ? GUEST : null,
+    profiles: { [GUEST]: { unlocked: old.unlocked ?? 1 } },
     ...(old.settings ? { settings: old.settings } : {}),
   };
 }
@@ -72,10 +76,10 @@ export function setProgress(id: string, progress: Progress) {
   set({ profiles: { ...state.profiles, [id]: progress } });
 }
 
-/** Po zalogowaniu postęp testera przechodzi na konto i znika z trybu testera. */
+/** Po zalogowaniu postęp gościa przechodzi na konto. */
 export function enterAccount(uid: string) {
-  const { [TESTER]: tester, ...profiles } = state.profiles;
-  profiles[uid] = mergeProgress(profiles[uid] ?? emptyProgress, tester ?? emptyProgress);
+  const { [GUEST]: guest, ...profiles } = state.profiles;
+  profiles[uid] = mergeProgress(profiles[uid] ?? emptyProgress, guest ?? emptyProgress);
   set({ active: uid, profiles });
 }
 
@@ -85,13 +89,8 @@ export function forgetProfile(id: string) {
   AsyncStorage.removeItem(OLD_KEY).catch(() => {});
 }
 
-export function saveResult(id: string, order: number, result: Result) {
-  if (!state.active) return;
-  const p = progressOf(state.active);
-  setProgress(state.active, {
-    unlocked: Math.max(p.unlocked, order + 1),
-    results: { ...p.results, [id]: mergeResult(p.results[id], result) },
-  });
+export function completeLevel(order: number) {
+  if (state.active) setProgress(state.active, mergeProgress(progressOf(state.active), { unlocked: order + 1 }));
 }
 
 export const subscribe = (l: () => void) => {

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyMove, createBoard, getMove, hasUsefulMove, isWon, starsFor } from '../src/game/engine';
+import { moveLimit } from '../src/game/config';
+import type { Difficulty } from '../src/game/types';
+import { applyMove, createBoard, getMove, hasUsefulMove, isWon } from '../src/game/engine';
 
 const board = (vials: string[], capacity = 4, hidden?: string[]) => createBoard({ vials, capacity, hidden });
 const text = (b: ReturnType<typeof board>) =>
@@ -68,7 +70,11 @@ describe('koniec poziomu', () => {
     expect(hasUsefulMove(board(['AA', '', 'BABA'])) ).toBe(true);
     expect(hasUsefulMove(board(['CC', '']))).toBe(false);
   });
-  it('liczy gwiazdki', () => {
-    expect([starsFor(20, 20), starsFor(23, 20), starsFor(24, 20), starsFor(30, 20), starsFor(31, 20)]).toEqual([3, 3, 2, 2, 1]);
+  it('limit ruchów zależy od trudności i zakrytych warstw', () => {
+    const limit = (difficulty: Difficulty, hidden?: string[]) => moveLimit({ par: 20, difficulty, hidden });
+    expect([limit('easy'), limit('medium'), limit('hard'), limit('expert')]).toEqual([32, 29, 27, 26]);
+    expect(limit('expert', ['110', ''])).toBe(30);
+    expect(limit('expert', ['000', ''])).toBe(26);
+    expect(moveLimit({ par: 3, difficulty: 'easy' })).toBe(6);
   });
 });
