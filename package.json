@@ -50,7 +50,8 @@
     "levels:build": "tsx scripts/build-levels.ts",
     "levels": "tsx scripts/levels.ts",
     "test:firebase": "npx -y firebase-tools@16 emulators:exec --project demo-fluidia --only auth,firestore \"vitest run tests/firebase\"",
-    "build:web": "WEB_BASE_URL=/fluidia expo export --platform web --clear && cp dist/index.html dist/404.html"
+    "build:web": "WEB_BASE_URL=/fluidia expo export --platform web --clear && cp dist/index.html dist/404.html",
+    "build:apk": "./scripts/build-apk.sh"
   },
   "private": true,
   "type": "module"

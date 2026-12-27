@@ -53,8 +53,9 @@ Gra czyta bazę raz przy starcie, a wyniki wysyła zbiorczo: co 3 minuty albo pr
 Wymaga Android SDK w `~/Library/Android/sdk` i Javy 17 (`JAVA_HOME`).
 
 ```bash
-npx expo prebuild --platform android
-cd android && ANDROID_HOME=~/Library/Android/sdk ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a
+npm run build:apk
 ```
 
-Plik powstaje w `android/app/build/outputs/apk/release/`. Na razie podpisuje go klucz testowy.
+Gotowy plik trafia do `apk/`. Skrypt podpisuje go kluczem z `~/Fluidia-klucz-podpisu` (inne miejsce: `FLUIDIA_KEY_DIR`).
+Klucza i hasła nie wolno dodawać do repozytorium. Bez nich nie da się wydać aktualizacji, więc trzeba mieć ich kopię.
+Przed każdym nowym wydaniem zwiększ `version` i `android.versionCode` w `app.json`.
