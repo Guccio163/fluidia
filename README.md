@@ -7,6 +7,7 @@ Projekt wymaga Node 24 (`nvm use`).
 | Komenda | Co robi |
 |---|---|
 | `npm run web` | uruchamia grę w przeglądarce |
+| `npm run build:web` | tworzy gotową stronę w `dist/` |
 | `npm test` | testy silnika, solvera i wszystkich poziomów |
 | `npm run typecheck` | sprawdza typy |
 | `npm run test:firebase` | testy reguł bazy i synchronizacji na lokalnym emulatorze (wymaga Javy 21+) |
@@ -24,6 +25,10 @@ npm run levels -- remove --order 37
 
 Komenda zapisze tylko poziom, który solver umie przejść. Litery w `--vials` to kolory od dna do góry.
 Gra na telefonie raz dziennie pobiera nowe poziomy ze strony (`public/levels`), więc wystarczy opublikować stronę.
+
+## Strona
+
+https://guccio163.github.io/fluidia/. Każdy push na `main` uruchamia testy i publikuje stronę razem z poziomami.
 
 ## Konta i baza
 
