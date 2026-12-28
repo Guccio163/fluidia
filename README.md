@@ -33,6 +33,8 @@ Od poziomu 50 (`src/game/curve.ts`) dochodzą:
 - obrazki, czyli układy zaczynające się od wzoru;
 - finały co 25 poziomów (`finale`) z własną nazwą.
 
+Każdą z tych zasad i zakryte warstwy gra objaśnia oknem przy pierwszym spotkaniu, na dowolnym poziomie (`src/game/mechanics.ts`).
+
 Komenda zapisze tylko poziom, który solver umie przejść. Litery w `--vials` to kolory od dna do góry.
 Gra na telefonie raz dziennie pobiera nowe poziomy ze strony (`public/levels`), więc wystarczy opublikować stronę.
 

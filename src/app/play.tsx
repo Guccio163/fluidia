@@ -5,11 +5,13 @@ import Animated, { FadeIn, ZoomIn } from 'react-native-reanimated';
 import { Board } from '../components/Board';
 import { DifficultyTag } from '../components/DifficultyTag';
 import { Confetti } from '../components/Confetti';
+import { MechanicIntro } from '../components/MechanicIntro';
 import { Button, Header, Icon, RoundButton, Screen, type IconName } from '../components/ui';
+import { mechanicsOf } from '../game/mechanics';
 import type { LevelDef } from '../game/types';
-import { useStrings, type Strings } from '../lib/i18n';
-import { getLevels, useLevels } from '../state/levels';
-import { openLevel, useProgress, useStore } from '../state/store';
+import { useStrings } from '../lib/i18n';
+import { useLevels } from '../state/levels';
+import { learnMechanics, openLevel, unknownMechanics, useProgress, useStore } from '../state/store';
 import { useGame } from '../state/useGame';
 import { color, font } from '../theme';
 
@@ -33,16 +35,6 @@ export default function Play() {
   return <Game key={level.id} level={level} onRetry={retry} onNext={following && (() => setLevel(openLevel(following)))} />;
 }
 
-function tip(level: LevelDef, moves: number, t: Strings) {
-  if (level.order === 1) return moves ? t.tutorial2 : t.tutorial;
-  if (level.order === getLevels().find((l) => l.hidden)?.order) return t.hiddenTip;
-  // Nową zasadę przypominamy na trzech pierwszych poziomach, na których się pojawia.
-  const early = (has: (l: LevelDef) => unknown) => has(level) && getLevels().filter(has).slice(0, 3).some((l) => l.order === level.order);
-  if (early((l) => l.locks)) return t.lockTip;
-  if (early((l) => l.labels)) return t.labelTip;
-  return '';
-}
-
 const Tool = memo(function Tool({ icon, label, spoken = label, count, disabled, onPress }: {
   icon: IconName; label: string; spoken?: string; count?: number; disabled?: boolean; onPress: () => void;
 }) {
@@ -61,6 +53,9 @@ function Game({ level, onRetry, onNext }: { level: LevelDef; onRetry: () => void
   const t = useStrings();
   const symbols = useStore((s) => s.settings.symbols);
   const g = useGame(level, onRetry);
+  // Objaśnienie zależy od tego, co gracz już poznał, a nie od numeru poziomu.
+  const [intro, setIntro] = useState(() => unknownMechanics(level));
+  const mechanics = mechanicsOf(level);
   const exit = () => (router.canGoBack() ? router.back() : router.replace('/home'));
 
   return (
@@ -82,7 +77,13 @@ function Game({ level, onRetry, onNext }: { level: LevelDef; onRetry: () => void
           )}
         />
         <View style={{ zIndex: 40 }}>
-          <Text style={styles.tip}>{tip(level, g.moves, t)}</Text>
+          {mechanics.length > 0
+            ? (
+              <Text accessibilityRole="button" suppressHighlighting onPress={() => setIntro(mechanics)} style={[styles.tip, styles.help]}>
+                {t.howItWorks}
+              </Text>
+            )
+            : <Text style={styles.tip}>{level.order === 1 ? (g.moves ? t.tutorial2 : t.tutorial) : ''}</Text>}
           {g.stuck && (
             <Animated.View entering={FadeIn} accessibilityLiveRegion="polite" style={styles.stuck}>
               <Text style={styles.stuckTitle}>{t.stuck}</Text>
@@ -99,6 +100,7 @@ function Game({ level, onRetry, onNext }: { level: LevelDef; onRetry: () => void
           </View>
         </View>
       </Screen>
+      {intro.length > 0 && <MechanicIntro mechanics={intro} onDone={() => { learnMechanics(intro); setIntro([]); }} />}
       {g.finished && (
         <View style={styles.overlay} accessibilityViewIsModal>
           <Animated.View entering={ZoomIn.duration(280)} style={styles.panel}>
@@ -133,6 +135,7 @@ const styles = StyleSheet.create({
   movesValue: { fontFamily: font.heavy, fontSize: 23, lineHeight: 27, color: color.text, fontVariant: ['tabular-nums'] },
   movesLabel: { fontFamily: font.regular, fontSize: 13, lineHeight: 17, color: color.muted },
   tip: { fontFamily: font.regular, fontSize: 17, lineHeight: 23, minHeight: 23, color: color.muted, textAlign: 'center', paddingHorizontal: 28 },
+  help: { alignSelf: 'center', textDecorationLine: 'underline' },
   bottom: { paddingHorizontal: 16, paddingBottom: 14 },
   stuck: { position: 'absolute', top: 0, left: 16, right: 16, backgroundColor: color.panel, borderRadius: 16, paddingVertical: 8, paddingHorizontal: 12, borderWidth: 2, borderColor: color.accent },
   stuckTitle: { fontFamily: font.bold, fontSize: 18, color: color.text, textAlign: 'center' },

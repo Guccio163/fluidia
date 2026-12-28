@@ -3,6 +3,7 @@ import { useSyncExternalStore } from 'react';
 import { GUEST_ENABLED } from '../config';
 import { afterFail, afterWin, newSkill, startLevel, trackFor, withLayout, type Skill } from '../game/adapt';
 import { moveLimit } from '../game/config';
+import { mechanicsOf, type Mechanic } from '../game/mechanics';
 import { emptyProgress, mergeProgress, type Progress } from '../game/progress';
 import type { LevelDef } from '../game/types';
 
@@ -26,6 +27,8 @@ export interface State {
   skills: Record<string, Skill>;
   /** Nicki z rankingu, zapamiętane z bazy. */
   nicks: Record<string, string>;
+  /** Zasady, które gra już objaśniła, osobno dla każdego konta na tym urządzeniu. */
+  known: Record<string, Mechanic[]>;
   settings: Settings;
 }
 
@@ -38,6 +41,7 @@ let state: State = {
   profiles: {},
   skills: {},
   nicks: {},
+  known: {},
   settings: { sound: true, vibration: true, symbols: false, language: 'auto' },
 };
 
@@ -91,7 +95,9 @@ export function enterAccount(uid: string) {
   profiles[uid] = mergeProgress(profiles[uid] ?? emptyProgress, guest ?? emptyProgress);
   const { [GUEST]: guestSkill, ...skills } = state.skills;
   if (guestSkill) skills[uid] ??= guestSkill;
-  set({ active: uid, profiles, skills });
+  const { [GUEST]: guestKnown = [], ...known } = state.known;
+  known[uid] = [...new Set([...(known[uid] ?? []), ...guestKnown])];
+  set({ active: uid, profiles, skills, known });
 }
 
 export function setNick(uid: string, nick: string | null) {
@@ -104,8 +110,16 @@ export function forgetProfile(id: string) {
   const { [id]: _, ...profiles } = state.profiles;
   const { [id]: __, ...skills } = state.skills;
   const { [id]: ___, ...nicks } = state.nicks;
-  set({ active: state.active === id ? null : state.active, profiles, skills, nicks });
+  const { [id]: ____, ...known } = state.known;
+  set({ active: state.active === id ? null : state.active, profiles, skills, nicks, known });
   AsyncStorage.removeItem(OLD_KEY).catch(() => {});
+}
+
+const knownNow = () => (state.active && state.known[state.active]) || [];
+/** Zasady z tego poziomu, których gracz jeszcze nie poznał, niezależnie od numeru poziomu. */
+export const unknownMechanics = (level: LevelDef) => mechanicsOf(level).filter((m) => !knownNow().includes(m));
+export function learnMechanics(mechanics: Mechanic[]) {
+  if (state.active) set({ known: { ...state.known, [state.active]: [...new Set([...knownNow(), ...mechanics])] } });
 }
 
 const skill = () => (state.active && state.skills[state.active]) || newSkill;
