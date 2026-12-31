@@ -1,4 +1,5 @@
 import { Redirect, router } from 'expo-router';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { DifficultyTag } from '../components/DifficultyTag';
 import { GoogleButton } from '../components/GoogleButton';
@@ -12,6 +13,9 @@ import { challengeOn, useToday } from '../state/daily';
 import { GUEST, useDaily, useProgress, useStore } from '../state/store';
 import { color, font } from '../theme';
 
+/** Na niskim ekranie logo się zmniejsza, żeby nie zasłaniać przycisków. */
+const LOGO_HEIGHT = 310;
+
 export default function Home() {
   const t = useStrings();
   const active = useStore((s) => s.active);
@@ -20,12 +24,15 @@ export default function Home() {
   const today = useToday();
   const daily = useDaily();
   const solved = daily?.day === today;
+  const [room, setRoom] = useState(LOGO_HEIGHT);
   if (!active) return <Redirect href="/" />;
   return (
     <Screen>
       <Header title="" left={<RoundButton icon="trophy" label={t.ranking} onPress={() => router.push('/ranking')} />}
         right={<RoundButton icon="gear" label={t.settings} onPress={() => router.push('/settings')} />} />
-      <View style={styles.hero}><Logo /></View>
+      <View style={styles.hero} onLayout={(e) => setRoom(e.nativeEvent.layout.height)}>
+        <View style={{ transform: [{ scale: Math.min(1, room / LOGO_HEIGHT) }] }}><Logo /></View>
+      </View>
       <View style={styles.actions}>
         {level ? (
           <>
