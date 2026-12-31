@@ -1,6 +1,7 @@
 rules_version = '2';
 
-// users: prywatny postęp, tylko dla właściciela. players: nick i poziom w rankingu, dla zalogowanych.
+// users: prywatny postęp, daily: prywatny wynik ostatniego wyzwania, oba tylko dla właściciela.
+// players: nick, poziom, seria i ostatni czas w rankingach, dla zalogowanych.
 // Wszystko inne jest zamknięte.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -26,18 +27,53 @@ service cloud.firestore {
       allow delete: if isOwner();
     }
 
+    match /daily/{uid} {
+      function isOwner() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      // day to numer dnia od 1.01.1970 według zegara gracza. 20818 = 31.12.2026, czyli pierwsze wyzwanie.
+      // Dzień zaczyna się na świecie do 14 h przed UTC i kończy do 12 h po, a wynik można dosłać przez dobę.
+      function isValid(d) {
+        return d.keys().hasOnly(['day', 'ms', 'streak', 'updatedAt'])
+          && d.keys().hasAll(['day', 'ms', 'streak', 'updatedAt'])
+          && d.day is int && d.day >= 20818
+          && request.time.toMillis() >= d.day * 86400000 - 50400000
+          && request.time.toMillis() < d.day * 86400000 + 216000000
+          && d.ms is int && d.ms >= 3000 && d.ms < 100000000
+          && d.streak is int && d.streak >= 1 && d.streak <= d.day - 20817
+          && d.updatedAt == request.time;
+      }
+
+      allow get: if isOwner();
+      allow create: if isOwner() && isValid(request.resource.data);
+      // Wynik z danego dnia można tylko połączyć z drugim urządzeniem: krótszy czas, dłuższa seria.
+      allow update: if isOwner() && isValid(request.resource.data)
+        && (request.resource.data.day > resource.data.day
+          || (request.resource.data.day == resource.data.day
+            && request.resource.data.ms <= resource.data.ms
+            && request.resource.data.streak >= resource.data.streak))
+        && request.time > resource.data.updatedAt + duration.value(10, 's');
+      allow delete: if isOwner();
+    }
+
     match /players/{uid} {
       function isOwner() {
         return request.auth != null && request.auth.uid == uid;
       }
       // Poziom musi być taki sam jak w prywatnym postępie po tym zapisie.
+      // Seria i wynik (dzień * 100000000 + milisekundy) muszą zgadzać się z prywatnym wynikiem wyzwania.
+      function isDailyValid(d) {
+        let mine = getAfter(/databases/$(database)/documents/daily/$(uid)).data;
+        return d.streak == mine.streak && d.score == mine.day * 100000000 + mine.ms;
+      }
       function isValid(d) {
-        return d.keys().hasOnly(['nick', 'level', 'updatedAt'])
+        return d.keys().hasOnly(['nick', 'level', 'updatedAt', 'streak', 'score'])
           && d.keys().hasAll(['nick', 'level', 'updatedAt'])
           && d.nick is string && d.nick.size() <= 16
           && d.nick.matches('^[\\p{L}\\p{N}][\\p{L}\\p{N} _.-]{1,14}[\\p{L}\\p{N}]$')
           && d.level is int
           && d.level == getAfter(/databases/$(database)/documents/users/$(uid)).data.unlocked
+          && (!d.keys().hasAny(['streak', 'score']) || isDailyValid(d))
           && d.updatedAt == request.time;
       }
 

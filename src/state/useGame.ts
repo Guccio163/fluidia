@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { EXTRA_VIALS_PER_LEVEL, moveLimit, undoLimit } from '../game/config';
 import { addEmptyVial, applyMove, createBoard, getMove, hasUsefulMove, isComplete, isLocked, isWon } from '../game/engine';
-import type { Board, LevelDef, Move, Vial } from '../game/types';
+import type { Board, Layout, Move, Vial } from '../game/types';
 import { MOVE_MS, pourMs, RETURN_MS } from '../components/Vial';
 import { playSound, vibrate } from '../lib/feedback';
-import { completeLevel, failLevel } from './store';
 
 export interface ActivePour extends Move {
   id: number;
@@ -13,18 +11,34 @@ export interface ActivePour extends Move {
   before: Vial;
 }
 
-interface Snapshot {
+export interface Snapshot {
   board: Board;
   history: Board[];
   undos: number;
   extras: number;
 }
 
-const fresh = (level: LevelDef): Snapshot => ({
+/** Czym różni się zwykły poziom od codziennego wyzwania. */
+export interface GameRules {
+  /** Najwięcej ruchów. */
+  limit: number;
+  undos: number;
+  extras: number;
+  onWin: (moves: number) => void;
+  /** Próba się nie udała, a gracz zaczyna od nowa albo wychodzi. */
+  onFail?: () => void;
+  /** Pozwala podmienić układ po przegranej, zanim gracz zacznie od nowa. */
+  onRetry?: () => void;
+  /** Plansza z przerwanej gry i miejsce na jej zachowanie przy wyjściu. */
+  resume?: Snapshot | null;
+  onLeave?: (game: Snapshot) => void;
+}
+
+const fresh = (level: Layout, rules: GameRules): Snapshot => ({
   board: createBoard(level),
   history: [],
-  undos: undoLimit(level.capacity),
-  extras: EXTRA_VIALS_PER_LEVEL,
+  undos: rules.undos,
+  extras: rules.extras,
 });
 
 /** Funkcja, która zawsze widzi aktualny stan, ale sama się nie zmienia, więc nie odświeża przycisków. */
@@ -36,9 +50,8 @@ function useStable<A extends unknown[]>(fn: (...args: A) => void): (...args: A) 
   return useCallback((...args: A) => latest.current(...args), []);
 }
 
-/** onRetry pozwala podmienić układ po przegranej, zanim gracz zacznie od nowa. */
-export function useGame(level: LevelDef, onRetry: () => void) {
-  const [game, setGame] = useState(() => fresh(level));
+export function useGame(level: Layout, rules: GameRules) {
+  const [game, setGame] = useState(() => rules.resume ?? fresh(level, rules));
   const [selected, setSelected] = useState<number | null>(null);
   const [pours, setPours] = useState<ActivePour[]>([]);
   const [shake, setShake] = useState<{ index: number; key: number }>({ index: -1, key: 0 });
@@ -60,7 +73,7 @@ export function useGame(level: LevelDef, onRetry: () => void) {
 
   const won = isWon(game.board);
   const moves = game.history.length;
-  const movesLeft = moveLimit(level) - moves;
+  const movesLeft = rules.limit - moves;
   const outOfMoves = !won && movesLeft <= 0;
   const stuck = useMemo(() => !won && !pours.length && !outOfMoves && !hasUsefulMove(game.board), [won, outOfMoves, pours.length, game.board]);
 
@@ -110,7 +123,7 @@ export function useGame(level: LevelDef, onRetry: () => void) {
     setGame((g) => ({ ...g, board: after, history: [...g.history, board] }));
     setSelected(null);
     setPours((p) => [...p, { ...move, id, landed: false, before: board.vials[move.from] }]);
-    if (wins) completeLevel(level, moves + 1);
+    if (wins) rules.onWin(moves + 1);
     later(MOVE_MS - 40, () => {
       playSound('pour');
       vibrate('pour');
@@ -146,20 +159,21 @@ export function useGame(level: LevelDef, onRetry: () => void) {
   // Wyjście z ekranu po przegranej też kończy próbę, ale tej samej próby nie liczymy dwa razy.
   const counted = useRef(false);
   const leave = useStable(() => {
-    if (!won && (outOfMoves || stuck) && !counted.current) failLevel(level.order);
+    if (!won && (outOfMoves || stuck) && !counted.current) rules.onFail?.();
+    rules.onLeave?.(game);
   });
   useEffect(() => leave, [leave]);
   const restart = useStable(() => {
     if (pours.length) return;
     // Kto zaczyna od nowa po zużyciu połowy ruchów, też uznał tę próbę za nieudaną.
-    if (!won && (outOfMoves || stuck || moves * 2 >= moveLimit(level))) {
+    if (!won && (outOfMoves || stuck || moves * 2 >= rules.limit)) {
       counted.current = true;
-      failLevel(level.order);
-      onRetry();
+      rules.onFail?.();
+      rules.onRetry?.();
     }
     setSelected(null);
     setFinished(false);
-    setGame(fresh(level));
+    setGame(fresh(level, rules));
   });
 
   return { ...game, selected, pours, shake, won, finished, moves, movesLeft, stuck,

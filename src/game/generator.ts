@@ -16,6 +16,8 @@ export interface LevelSpec {
   labels?: number;
   /** Zamknięta fiolka: pusta albo jedna z napełnionych. */
   lock?: 'empty' | 'full';
+  /** Tyle napełnionych fiolek ma kłódki, każda w innym kolorze. */
+  chain?: number;
   /** Układ zaczyna się od wzoru o tym numerze zamiast losowego rozdania. */
   picture?: number;
   finale?: number;
@@ -101,8 +103,13 @@ function drawPicture(spec: LevelSpec, rand: () => number): string[] | null {
   return vials.map((v) => v.join(''));
 }
 
-/** Rozdaje kolory i dokłada puste fiolki, etykiety oraz kłódkę. */
-function compose(spec: LevelSpec, rand: () => number): Setup | null {
+function pickIndex<T>(list: T[], fits: (x: T) => boolean, rand: () => number): number {
+  const free = list.flatMap((x, i) => (fits(x) ? [i] : []));
+  return free[Math.floor(rand() * free.length)];
+}
+
+/** Rozdaje kolory i dokłada puste fiolki, etykiety oraz kłódki. */
+export function compose(spec: LevelSpec, rand: () => number): Setup | null {
   const filled = spec.picture !== undefined ? drawPicture(spec, rand) : deal(spec, rand);
   if (!filled || filled.some((v) => new Set(v).size === 1)) return null;
   const letters = filled.map((_, i) => String.fromCharCode(65 + i));
@@ -124,13 +131,19 @@ function compose(spec: LevelSpec, rand: () => number): Setup | null {
     if (!keys.length) return null;
     locks[at] = pick(keys);
   }
+  for (let i = 0; i < (spec.chain ?? 0); i++) {
+    const at = pickIndex(locks.slice(0, filled.length), (l) => !l, rand);
+    const keys = used.filter((c) => !filled[at].includes(c) && !locks.includes(c));
+    if (!keys.length) return null;
+    locks[at] = pick(keys);
+  }
   const hidden = hiddenMask(vials, spec.hidden);
   return {
     capacity: spec.capacity,
     vials,
     ...(hidden ? { hidden } : {}),
     ...(spec.labels ? { labels } : {}),
-    ...(spec.lock ? { locks } : {}),
+    ...(spec.lock || spec.chain ? { locks } : {}),
   };
 }
 

@@ -6,8 +6,7 @@ import type { LevelDef, Move } from './types';
  * Jak często poziom przejdzie gracz, który niczego nie planuje (0..1). Miara trudności.
  * Najchętniej przelewa na ten sam kolor, nie odwraca ostatniego ruchu i nie używa pomocy.
  */
-export function winRate(level: LevelDef, rand: () => number, tries: number): number {
-  const limit = moveLimit(level);
+export function winRate(level: LevelDef, rand: () => number, tries: number, limit = moveLimit(level)): number {
   let wins = 0;
   for (let t = 0; t < tries; t++) {
     let board = createBoard(level);

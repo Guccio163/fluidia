@@ -3,9 +3,10 @@ import { useSyncExternalStore } from 'react';
 import { GUEST_ENABLED } from '../config';
 import { afterFail, afterWin, newSkill, startLevel, trackFor, withLayout, type Skill } from '../game/adapt';
 import { moveLimit } from '../game/config';
+import { afterDaily, clampMs, mergeDaily, sameDaily, type DailyResult } from '../game/daily';
 import { mechanicsOf, type Mechanic } from '../game/mechanics';
 import { emptyProgress, mergeProgress, type Progress } from '../game/progress';
-import type { LevelDef } from '../game/types';
+import type { LevelDef, Setup } from '../game/types';
 
 export interface Settings {
   sound: boolean;
@@ -29,6 +30,10 @@ export interface State {
   nicks: Record<string, string>;
   /** Zasady, które gra już objaśniła, osobno dla każdego konta na tym urządzeniu. */
   known: Record<string, Mechanic[]>;
+  /** Wynik ostatniego rozwiązanego wyzwania każdego konta. */
+  dailies: Record<string, DailyResult>;
+  /** Czas gry w zaczętym, jeszcze nierozwiązanym wyzwaniu. */
+  dailyRuns: Record<string, { day: number; ms: number }>;
   settings: Settings;
 }
 
@@ -42,6 +47,8 @@ let state: State = {
   skills: {},
   nicks: {},
   known: {},
+  dailies: {},
+  dailyRuns: {},
   settings: { sound: true, vibration: true, symbols: false, language: 'auto' },
 };
 
@@ -97,7 +104,13 @@ export function enterAccount(uid: string) {
   if (guestSkill) skills[uid] ??= guestSkill;
   const { [GUEST]: guestKnown = [], ...known } = state.known;
   known[uid] = [...new Set([...(known[uid] ?? []), ...guestKnown])];
-  set({ active: uid, profiles, skills, known });
+  const { [GUEST]: guestDaily, ...dailies } = state.dailies;
+  const daily = mergeDaily(dailies[uid] ?? null, guestDaily ?? null);
+  if (daily) dailies[uid] = daily;
+  const { [GUEST]: guestRun, ...dailyRuns } = state.dailyRuns;
+  // Zalogowanie się nie może skrócić czasu zaczętego wyzwania.
+  if (guestRun && (dailyRuns[uid]?.day !== guestRun.day || dailyRuns[uid].ms < guestRun.ms)) dailyRuns[uid] = guestRun;
+  set({ active: uid, profiles, skills, known, dailies, dailyRuns });
 }
 
 export function setNick(uid: string, nick: string | null) {
@@ -111,13 +124,15 @@ export function forgetProfile(id: string) {
   const { [id]: __, ...skills } = state.skills;
   const { [id]: ___, ...nicks } = state.nicks;
   const { [id]: ____, ...known } = state.known;
-  set({ active: state.active === id ? null : state.active, profiles, skills, nicks, known });
+  const { [id]: _____, ...dailies } = state.dailies;
+  const { [id]: ______, ...dailyRuns } = state.dailyRuns;
+  set({ active: state.active === id ? null : state.active, profiles, skills, nicks, known, dailies, dailyRuns });
   AsyncStorage.removeItem(OLD_KEY).catch(() => {});
 }
 
 const knownNow = () => (state.active && state.known[state.active]) || [];
 /** Zasady z tego poziomu, których gracz jeszcze nie poznał, niezależnie od numeru poziomu. */
-export const unknownMechanics = (level: LevelDef) => mechanicsOf(level).filter((m) => !knownNow().includes(m));
+export const unknownMechanics = (level: Setup) => mechanicsOf(level).filter((m) => !knownNow().includes(m));
 export function learnMechanics(mechanics: Mechanic[]) {
   if (state.active) set({ known: { ...state.known, [state.active]: [...new Set([...knownNow(), ...mechanics])] } });
 }
@@ -140,6 +155,29 @@ export function completeLevel(level: LevelDef, moves: number) {
   setSkill(afterWin(skill(), moves, level.par, moveLimit(level)));
   if (state.active) setProgress(state.active, mergeProgress(progressOf(state.active), { unlocked: level.order + 1 }));
 }
+
+export const dailyOf = (id: string): DailyResult | null => state.dailies[id] ?? null;
+export function setDaily(id: string, daily: DailyResult) {
+  if (!sameDaily(daily, dailyOf(id))) set({ dailies: { ...state.dailies, [id]: daily } });
+}
+
+/** Czas dotychczasowej gry w wyzwanie z tego dnia. */
+export const dailyElapsed = (day: number) => {
+  const run = state.active ? state.dailyRuns[state.active] : undefined;
+  return run?.day === day ? run.ms : 0;
+};
+export function saveDailyElapsed(day: number, ms: number) {
+  if (state.active && dailyOf(state.active)?.day !== day) set({ dailyRuns: { ...state.dailyRuns, [state.active]: { day, ms: Math.round(ms) } } });
+}
+
+/** Liczy się pierwsze rozwiązanie danego dnia. */
+export function completeDaily(day: number, ms: number) {
+  if (!state.active || dailyOf(state.active)?.day === day) return;
+  const { [state.active]: _, ...dailyRuns } = state.dailyRuns;
+  set({ dailies: { ...state.dailies, [state.active]: afterDaily(dailyOf(state.active), day, clampMs(ms)) }, dailyRuns });
+}
+
+export const useDaily = () => useStore((s) => (s.active && s.dailies[s.active]) || null);
 
 export const subscribe = (l: () => void) => {
   listeners.add(l);

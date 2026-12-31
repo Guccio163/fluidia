@@ -5,7 +5,8 @@ import {
   collection, connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, getFirestore, limit, query, serverTimestamp, setDoc,
 } from 'firebase/firestore/lite';
 import { describe, expect, it } from 'vitest';
-import { deleteProgress, loadTopPlayers, saveNick, syncProgress } from '../../src/lib/cloud';
+import { deleteProgress, loadTopPlayers, loadTopTimes, saveNick, syncDaily, syncProgress } from '../../src/lib/cloud';
+import { dayOf, scoreOf } from '../../src/game/daily';
 import { emptyProgress, type Progress } from '../../src/game/progress';
 
 let n = 0;
@@ -158,5 +159,62 @@ describe('ranking', () => {
     await deleteProgress(db, uid);
     expect((await getDoc(doc(db, 'players', uid))).exists()).toBe(false);
     expect((await getDoc(doc(db, 'users', uid))).exists()).toBe(false);
+  });
+});
+
+describe('codzienne wyzwanie', () => {
+  const today = dayOf(new Date());
+  const row = (day: number, ms: number, streak: number) => ({ day, ms, streak, updatedAt: serverTimestamp() });
+  const mine = (db: Awaited<ReturnType<typeof player>>['db'], uid: string) => doc(db, 'daily', uid);
+
+  it('zapisuje wynik, pokazuje go w obu rankingach i zachowuje przy zmianie poziomu', async () => {
+    const { db, uid } = await player();
+    await syncProgress(db, uid, some);
+    expect(await syncDaily(db, uid, { day: today, ms: 61_000, streak: 1 })).toMatchObject({ ms: 61_000 });
+    await saveNick(db, uid, 'Szybka Kropla', 4, { day: today, ms: 61_000, streak: 1 });
+    const find = (l: { uid: string }[]) => l.find((p) => p.uid === uid);
+    expect(find(await loadTopTimes(db, today))).toMatchObject({ nick: 'Szybka Kropla', score: scoreOf({ day: today, ms: 61_000 }), streak: 1 });
+    expect(find(await loadTopTimes(db, today + 1))).toBeUndefined();
+    await ageLastWrite(uid);
+    await ageLastWrite(uid, 'players');
+    await syncProgress(db, uid, { unlocked: 4300 });
+    expect(find(await loadTopPlayers(db))).toMatchObject({ level: 4300, streak: 1 });
+  });
+  it('przedłuża serię na innym urządzeniu i poprawia wpis w rankingu', async () => {
+    const { db, uid } = await player();
+    await syncProgress(db, uid, some);
+    const day = Math.max(today, 20819);
+    // Dzień wcześniejszy mieści się w dobie na dosłanie wyniku.
+    await syncDaily(db, uid, { day: day - 1, ms: 50_000, streak: 1 });
+    await saveNick(db, uid, 'Seryjna', 4, { day: day - 1, ms: 50_000, streak: 1 });
+    await ageLastWrite(uid, 'daily');
+    await ageLastWrite(uid, 'players');
+    expect(await syncDaily(db, uid, { day, ms: 40_000, streak: 1 })).toEqual({ day, ms: 40_000, streak: 2 });
+    expect((await getDoc(doc(db, 'players', uid))).data()).toMatchObject({ nick: 'Seryjna', streak: 2, score: scoreOf({ day, ms: 40_000 }) });
+    // Drugie urządzenie bez wyniku tylko go pobiera.
+    expect(await syncDaily(db, uid, null)).toEqual({ day, ms: 40_000, streak: 2 });
+  });
+  it('odrzuca wyniki z innych dni, niemożliwe czasy i zawyżone serie', async () => {
+    const { db, uid } = await player();
+    for (const bad of [row(today + 3, 60_000, 1), row(today - 4, 60_000, 1), row(today, 2_999, 1), row(today, 1e8, 1), row(today, 60_000, 0), row(today, 60_000, today - 20816)])
+      await denied(setDoc(mine(db, uid), bad));
+    await denied(setDoc(mine(db, uid), { ...row(today, 60_000, 1), plik: 'x' }));
+    await setDoc(mine(db, uid), row(today, 60_000, 1));
+    await ageLastWrite(uid, 'daily');
+    await denied(setDoc(mine(db, uid), row(today, 70_000, 1)));
+    await setDoc(mine(db, uid), row(today, 50_000, 1));
+  });
+  it('wpis w rankingu musi zgadzać się z wynikiem, a cudzego wyniku nie widać', async () => {
+    const { db, uid } = await player();
+    await syncProgress(db, uid, some);
+    await denied(saveNick(db, uid, 'Bez wyniku', 4, { day: today, ms: 60_000, streak: 1 }));
+    await syncDaily(db, uid, { day: today, ms: 60_000, streak: 1 });
+    await denied(saveNick(db, uid, 'Oszust', 4, { day: today, ms: 5_000, streak: 1 }));
+    const other = await player();
+    await denied(getDoc(mine(other.db, uid)));
+    await denied(setDoc(mine(other.db, uid), row(today, 4_000, 1)));
+    await denied(getDoc(mine(guest(), uid)));
+    await deleteProgress(db, uid);
+    expect((await getDoc(mine(db, uid))).exists()).toBe(false);
   });
 });

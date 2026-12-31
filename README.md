@@ -38,6 +38,12 @@ Każdą z tych zasad i zakryte warstwy gra objaśnia oknem przy pierwszym spotka
 Komenda zapisze tylko poziom, który solver umie przejść. Litery w `--vials` to kolory od dna do góry.
 Gra na telefonie raz dziennie pobiera nowe poziomy ze strony (`public/levels`), więc wystarczy opublikować stronę.
 
+## Codzienne wyzwania
+
+`levels/daily.json` ma jedno wyzwanie na każdy dzień od 31.12.2026 do 31.12.2027. Tworzy je `npm run daily:build`.
+Każde ma motyw (`mode` w `src/game/daily.ts`), który mówi, co jest w nim trudne. Dzień zmienia się o północy u gracza.
+Wyzwania są wbudowane w grę, więc kolejny rok wymaga nowego APK.
+
 ## Strona
 
 https://guccio163.github.io/fluidia/. Każdy push na `main` uruchamia testy i publikuje stronę razem z poziomami.
@@ -48,7 +54,8 @@ https://guccio163.github.io/fluidia/. Każdy push na `main` uruchamia testy i pu
 - `src/state/account.ts`: logowanie i synchronizacja
 - `firestore.rules`: reguły bazy. Po zmianie uruchom testy, a potem wklej je w konsoli Firebase
 
-W `users` jest prywatny postęp, a w `players` nick i poziom widoczne w rankingu (tylko u osób, które ustawiły nick).
+W `users` jest prywatny postęp, w `daily` prywatny wynik ostatniego wyzwania, a w `players` nick, poziom, seria i ostatni
+czas widoczne w rankingach (tylko u osób, które ustawiły nick).
 Nieodpowiedni nick usuniesz w konsoli Firebase, kasując jego dokument w `players`.
 
 Gra czyta bazę raz przy starcie, a wyniki wysyła zbiorczo: co 3 minuty albo przy wyjściu.

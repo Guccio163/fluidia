@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo } from 'react';
+import { memo, useEffect, useId, useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Animated, {
   Easing, useAnimatedStyle, useSharedValue, withDelay, withSequence, withSpring, withTiming,
@@ -126,26 +126,28 @@ const Mark = memo(function Mark({ index, cell, unit, W, fill }: {
 });
 
 const Glass = memo(function Glass({ w, h, capped, tint }: { w: number; h: number; capped: boolean; tint: string }) {
+  // W przeglądarce identyfikatory są wspólne dla całej strony, także dla ukrytych ekranów.
+  const id = useId().replace(/\W/g, '');
   const r = w / 2 - 1;
   const lip = 5;
   const body = `M1.500 ${lip} V${h - r - 1} A${r - 0.5} ${r} 0 0 0 ${w - 1.5} ${h - r - 1} V${lip}`;
   return (
     <Svg width={w} height={h + 14} viewBox={`0 -14 ${w} ${h + 14}`} style={{ position: 'absolute', top: -14 }}>
       <Defs>
-        <LinearGradient id="shade" x1="0" x2="1" y1="0" y2="0">
+        <LinearGradient id={`shade${id}`} x1="0" x2="1" y1="0" y2="0">
           <Stop offset="0" stopColor="#000" stopOpacity="0.28" />
           <Stop offset="0.25" stopColor="#fff" stopOpacity="0.1" />
           <Stop offset="0.6" stopColor="#fff" stopOpacity="0" />
           <Stop offset="1" stopColor="#000" stopOpacity="0.3" />
         </LinearGradient>
-        <LinearGradient id="shine" x1="0" x2="0" y1="0" y2="1">
+        <LinearGradient id={`shine${id}`} x1="0" x2="0" y1="0" y2="1">
           <Stop offset="0" stopColor="#fff" stopOpacity="0.75" />
           <Stop offset="1" stopColor="#fff" stopOpacity="0.12" />
         </LinearGradient>
       </Defs>
-      <Path d={`${body} Z`} fill="url(#shade)" />
+      <Path d={`${body} Z`} fill={`url(#shade${id})`} />
       <Path d={body} fill="none" stroke={color.glass} strokeOpacity={0.75} strokeWidth={WALL} />
-      <Rect x={w * 0.17} y={lip + 9} width={Math.max(3, w * 0.11)} height={h * 0.62} rx={w * 0.06} fill="url(#shine)" />
+      <Rect x={w * 0.17} y={lip + 9} width={Math.max(3, w * 0.11)} height={h * 0.62} rx={w * 0.06} fill={`url(#shine${id})`} />
       <Rect x={w * 0.8} y={h * 0.45} width={2} height={h * 0.3} rx={1} fill="#fff" opacity={0.28} />
       {capped && (
         <>

@@ -2,13 +2,15 @@ import { Redirect, router } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, Text, TextInput, View } from 'react-native';
 import { GoogleButton } from '../components/GoogleButton';
+import { RankRow } from '../components/RankRow';
 import { Button, Header, RoundButton, Screen } from '../components/ui';
-import { cleanNick, isNick, rankPlayers, type Player, type RankingRow } from '../game/ranking';
+import { dayOf, scoreOf } from '../game/daily';
+import { cleanNick, isNick, rankPlayers, streakOf, type Player } from '../game/ranking';
 import { RANKING_SIZE } from '../lib/cloud';
 import { useStrings } from '../lib/i18n';
 import { changeNick, getTopPlayers } from '../state/account';
 import { useLevels } from '../state/levels';
-import { GUEST, useProgress, useStore } from '../state/store';
+import { GUEST, useDaily, useProgress, useStore } from '../state/store';
 import { color, font } from '../theme';
 
 function NickEditor({ nick }: { nick: string | null }) {
@@ -60,25 +62,14 @@ function NickEditor({ nick }: { nick: string | null }) {
   );
 }
 
-function Row({ row, last }: { row: RankingRow; last: number }) {
-  const t = useStrings();
-  return (
-    <View accessible style={[styles.row, row.me && styles.mine]}>
-      <Text style={[styles.place, row.place !== null && row.place <= 3 && { color: color.accent }]}>
-        {row.place ?? `${RANKING_SIZE}+`}
-      </Text>
-      <Text numberOfLines={1} style={styles.name}>{row.nick}</Text>
-      <Text style={styles.level}>{t.level} {Math.min(row.level, last)}</Text>
-    </View>
-  );
-}
-
 export default function Ranking() {
   const t = useStrings();
   const active = useStore((s) => s.active);
   const nick = useStore((s) => (s.active && s.nicks[s.active]) || null);
   const { unlocked } = useProgress();
+  const daily = useDaily();
   const last = useLevels().length;
+  const today = dayOf(new Date());
   const [top, setTop] = useState<Player[] | null>(null);
   const [failed, setFailed] = useState(false);
   const signedIn = !!active && active !== GUEST;
@@ -95,11 +86,11 @@ export default function Ranking() {
   const rows = useMemo(
     () => {
       if (!top) return [];
-      if (active && nick) return rankPlayers(top, { uid: active, nick, level: unlocked }, RANKING_SIZE);
+      if (active && nick) return rankPlayers(top, { uid: active, nick, level: unlocked, ...(daily ? { score: scoreOf(daily), streak: daily.streak } : {}) }, RANKING_SIZE);
       // Bez nicku nie ma nas w rankingu, nawet jeśli pobraliśmy go przed usunięciem.
       return rankPlayers(top.filter((p) => p.uid !== active), null, RANKING_SIZE);
     },
-    [top, active, nick, unlocked],
+    [top, active, nick, unlocked, daily],
   );
   if (!active) return <Redirect href="/" />;
   const back = () => (router.canGoBack() ? router.back() : router.replace('/home'));
@@ -113,7 +104,7 @@ export default function Ranking() {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={styles.page}
           ListHeaderComponent={<NickEditor key={active} nick={nick} />}
-          renderItem={({ item }) => <Row row={item} last={last} />}
+          renderItem={({ item }) => <RankRow row={item} streak={streakOf(item, today)} value={`${t.level} ${Math.min(item.level, last)}`} />}
           ListEmptyComponent={failed
             ? <View style={styles.center}><Text style={styles.info}>{t.rankingFailed}</Text><Button kind="secondary" label={t.tryAgain} onPress={load} /></View>
             : top ? <Text style={styles.info}>{t.rankingEmpty}</Text> : <ActivityIndicator style={styles.center} color={color.accent} />}
@@ -140,14 +131,6 @@ const styles = StyleSheet.create({
   },
   links: { flexDirection: 'row', justifyContent: 'space-between' },
   link: { fontFamily: font.bold, fontSize: 16, color: color.accent, padding: 10 },
-  row: {
-    flexDirection: 'row', alignItems: 'center', minHeight: 54, borderRadius: 16, paddingHorizontal: 14,
-    backgroundColor: color.panel, borderWidth: 2, borderColor: 'transparent',
-  },
-  mine: { borderColor: color.accent },
-  place: { minWidth: 44, fontFamily: font.heavy, fontSize: 20, color: color.muted, fontVariant: ['tabular-nums'] },
-  name: { flex: 1, fontFamily: font.bold, fontSize: 18, color: color.text },
-  level: { fontFamily: font.regular, fontSize: 16, color: color.muted, marginLeft: 10 },
   info: { fontFamily: font.regular, fontSize: 17, lineHeight: 24, color: color.muted, textAlign: 'center', paddingVertical: 20 },
   center: { paddingVertical: 24, gap: 4 },
 });

@@ -128,3 +128,33 @@ export function solve(start: string[], capacity: number, beam = 400, rules: Rule
   }
   return null;
 }
+
+/**
+ * Najmniejsza możliwa liczba ruchów albo null, gdy szukanie przekroczy podany rozmiar.
+ * Przegląda stany od najkrótszych (A*), więc pierwsze rozwiązanie jest na pewno najkrótsze.
+ */
+export function shortest(start: string[], capacity: number, maxStates: number): number | null {
+  const keyOf = (vials: string[]) => vials.slice().sort().join('|');
+  const best = new Map<string, number>([[keyOf(start), 0]]);
+  // Kubełki według szacowanej długości całego rozwiązania; w kubełku najpierw stany najbliżej końca.
+  const buckets: { vials: string[]; moves: number }[][] = [];
+  const push = (vials: string[], moves: number) => (buckets[moves + lowerBound(vials)] ??= []).push({ vials, moves });
+  push(start, 0);
+  for (let total = 0; total < buckets.length; total++) {
+    const bucket = buckets[total];
+    while (bucket?.length) {
+      const { vials, moves } = bucket.pop()!;
+      if (best.get(keyOf(vials))! < moves) continue;
+      if (solved(vials, capacity)) return moves;
+      for (const [from, to] of usefulMoves(vials, capacity)) {
+        const next = pourText(vials, from, to, capacity)!;
+        const key = keyOf(next);
+        if ((best.get(key) ?? Infinity) <= moves + 1) continue;
+        best.set(key, moves + 1);
+        if (best.size > maxStates) return null;
+        push(next, moves + 1);
+      }
+    }
+  }
+  return null;
+}
